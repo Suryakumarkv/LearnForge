@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Clock, CheckSquare, Square, Save, PlayCircle, BookOpen } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
@@ -13,11 +14,17 @@ import { apiFetch } from "@/lib/api";
 import { formatMinutes } from "@/lib/utils";
 import type { DomainRoadmapSummary, LearningResource, Roadmap, Topic, TopicStatus } from "@/lib/types";
 
-export default function AIEngineeringPage() {
+function WorkbenchContent() {
   const queryClient = useQueryClient();
-  const [selectedDomain, setSelectedDomain] = useState<string>("ai-engineering");
-  const [selectedPhaseNum, setSelectedPhaseNum] = useState<number>(1);
-  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const initialDomain = searchParams.get("domain") || "ai-engineering";
+  const initialPhaseParam = Number(searchParams.get("phase"));
+  const initialPhase = Number.isFinite(initialPhaseParam) && initialPhaseParam > 0 ? initialPhaseParam : 1;
+  const initialTopic = searchParams.get("topic");
+
+  const [selectedDomain, setSelectedDomain] = useState<string>(initialDomain);
+  const [selectedPhaseNum, setSelectedPhaseNum] = useState<number>(initialPhase);
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(initialTopic);
   const [notesByTopic, setNotesByTopic] = useState<Record<string, string>>({});
   const [minutesInput, setMinutesInput] = useState("30");
 
@@ -135,7 +142,7 @@ export default function AIEngineeringPage() {
     >
       {isLoading || !roadmap ? (
         <div className="py-12 text-center text-xs text-[var(--text-muted)]">
-          Loading AI Engineering curriculum...
+          Loading domain curriculum...
         </div>
       ) : (
         <div className="space-y-4">
@@ -319,7 +326,7 @@ export default function AIEngineeringPage() {
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           <a
-                            href={`https://www.youtube.com/results?search_query=${encodeURIComponent(activeTopic.title + " Python AI tutorial")}`}
+                            href={`https://www.youtube.com/results?search_query=${encodeURIComponent(activeTopic.title + " " + roadmap.domain_slug.replaceAll("-", " ") + " tutorial")}`}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/20"
@@ -450,5 +457,19 @@ export default function AIEngineeringPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+export default function AIEngineeringPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] text-xs text-[var(--text-muted)]">
+          Loading workbench...
+        </div>
+      }
+    >
+      <WorkbenchContent />
+    </Suspense>
   );
 }

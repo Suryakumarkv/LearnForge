@@ -71,11 +71,18 @@ export default function RoadmapPage() {
       title="Engineering Roadmaps"
       subtitle="10 complete interview-ready roadmaps with courses, YouTube tutorials, and capstone builds"
       actions={
-        <Link href={`/ai-engineering?domain=${encodeURIComponent(selectedDomain)}`}>
-          <Button size="sm" variant="secondary">
-            Open Topic Workbench
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href={`/resources?domain=${encodeURIComponent(selectedDomain)}`}>
+            <Button size="sm" variant="outline">
+              Domain Resources
+            </Button>
+          </Link>
+          <Link href={`/ai-engineering?domain=${encodeURIComponent(selectedDomain)}`}>
+            <Button size="sm" variant="secondary">
+              Open Topic Workbench
+            </Button>
+          </Link>
+        </div>
       }
     >
       {/* Domain Switcher */}
@@ -307,7 +314,7 @@ export default function RoadmapPage() {
                                     </button>
                                     <div className="min-w-0">
                                       <Link
-                                        href={`/ai-engineering?topic=${topic.id}`}
+                                        href={`/ai-engineering?domain=${encodeURIComponent(selectedDomain)}&phase=${phase.phase_number}&topic=${topic.id}`}
                                         className="inline-flex items-center gap-1 text-xs font-medium hover:text-[var(--accent-primary)]"
                                       >
                                         <span>{topic.title}</span>

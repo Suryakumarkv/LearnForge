@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -40,10 +41,11 @@ const resourceSchema = z.object({
 
 type ResourceFormValues = z.infer<typeof resourceSchema>;
 
-export default function ResourcesPage() {
+function ResourcesContent() {
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
   const [search, setSearch] = useState("");
-  const [domainFilter, setDomainFilter] = useState("");
+  const [domainFilter, setDomainFilter] = useState(searchParams.get("domain") || "");
   const [typeFilter, setTypeFilter] = useState("");
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -334,5 +336,19 @@ export default function ResourcesPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function ResourcesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] text-xs text-[var(--text-muted)]">
+          Loading resources...
+        </div>
+      }
+    >
+      <ResourcesContent />
+    </Suspense>
   );
 }
