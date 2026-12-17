@@ -2,6 +2,8 @@
 
 Personal AI Engineering + Java DSA Learning Management Platform.
 
+> **Developer Reference:** See [docs/REFERENCE.md](docs/REFERENCE.md) for the complete architecture map, database schema, API reference, seeders, and step-by-step modification playbooks.
+
 ## Architecture
 
 - **Frontend**: Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS, Radix UI, Framer Motion, TanStack Query, Zustand, React Hook Form + Zod, Recharts, Lucide Icons.
