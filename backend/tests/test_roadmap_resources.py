@@ -1,0 +1,144 @@
+"""Phase 2 tests: 7-phase AI Engineering Roadmap, Topic mutations, and Resource Library."""
+
+import httpx
+import pytest
+
+
+async def _register_and_token(client: httpx.AsyncClient, email: str) -> str:
+    res = await client.post(
+        "/api/auth/register",
+        json={
+            "email": email,
+            "full_name": "Roadmap Tester",
+            "password": "StrongPassword123!",
+        },
+    )
+    assert res.status_code == 201
+    return res.json()["access_token"]
+
+
+@pytest.mark.asyncio
+async def test_seeded_roadmap_and_topic_updates(client: httpx.AsyncClient):
+    token = await _register_and_token(client, "roadmap@learnforge.dev")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    res = await client.get("/api/roadmaps", headers=headers)
+    assert res.status_code == 200
+    roadmap = res.json()
+    assert roadmap["duration_months"] == 6
+    assert len(roadmap["phases"]) == 7
+    assert roadmap["total_topics"] == 114
+    assert roadmap["completed_topics"] == 0
+    assert roadmap["progress_percentage"] == 0.0
+
+    first_phase = roadmap["phases"][0]
+    assert first_phase["phase_number"] == 1
+    first_topic = first_phase["modules"][0]["topics"][0]
+    assert first_topic["title"] == "Python fundamentals"
+    first_subtopic = first_topic["subtopics"][0]
+
+    # Toggle subtopic
+    sub_res = await client.patch(
+        f"/api/topics/subtopics/{first_subtopic['id']}",
+        json={"is_completed": True},
+        headers=headers,
+    )
+    assert sub_res.status_code == 200
+    assert sub_res.json()["subtopics"][0]["is_completed"] is True
+
+    # Mark topic completed + add notes + add study minutes
+    upd_res = await client.patch(
+        f"/api/topics/{first_topic['id']}",
+        json={
+            "status": "Completed",
+            "add_minutes": 45,
+            "personal_notes": "Reviewed PEP 8 and venv internals.",
+        },
+        headers=headers,
+    )
+    assert upd_res.status_code == 200
+    updated_topic = upd_res.json()
+    assert updated_topic["status"] == "Completed"
+    assert updated_topic["actual_minutes_spent"] == 45
+    assert updated_topic["completed_at"] is not None
+
+    # Verify roadmap recalculates progress from DB
+    res2 = await client.get("/api/roadmaps", headers=headers)
+    assert res2.status_code == 200
+    assert res2.json()["completed_topics"] == 1
+    assert res2.json()["progress_percentage"] > 0.0
+
+
+@pytest.mark.asyncio
+async def test_resource_library_seed_filter_and_crud(client: httpx.AsyncClient):
+    token = await _register_and_token(client, "resources@learnforge.dev")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    list_res = await client.get("/api/resources", headers=headers)
+    assert list_res.status_code == 200
+    items = list_res.json()
+    assert len(items) >= 25
+    assert any("full-stack-ai-with-python" in item["url"] for item in items)
+    assert any("takeuforward.org" in item["url"] for item in items)
+
+    # Create a custom resource
+    create_res = await client.post(
+        "/api/resources",
+        json={
+            "title": "PostgreSQL pgvector Docs",
+            "url": "https://github.com/pgvector/pgvector",
+            "platform": "GitHub",
+            "resource_type": "GitHub repository",
+            "notes": "Vector similarity extension for Postgres",
+        },
+        headers=headers,
+    )
+    assert create_res.status_code == 201
+    created = create_res.json()
+    assert created["url_verified"] is True
+
+    # Bookmark & rate
+    patch_res = await client.patch(
+        f"/api/resources/{created['id']}",
+        json={"is_bookmarked": True, "personal_rating": 5, "completion_status": "Completed"},
+        headers=headers,
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["is_bookmarked"] is True
+    assert patch_res.json()["personal_rating"] == 5
+
+    # Filter bookmarked
+    bm_res = await client.get("/api/resources?bookmarked=true", headers=headers)
+    assert bm_res.status_code == 200
+    assert len(bm_res.json()) == 1
+
+
+@pytest.mark.asyncio
+async def test_all_engineering_domain_roadmaps(client: httpx.AsyncClient):
+    token = await _register_and_token(client, "domains@learnforge.dev")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    dom_res = await client.get("/api/roadmaps/domains", headers=headers)
+    assert dom_res.status_code == 200
+    domains = dom_res.json()
+    slugs = {d["domain_slug"] for d in domains}
+    assert len(domains) == 10
+    assert {
+        "ai-engineering",
+        "backend-engineering",
+        "frontend-fullstack",
+        "data-engineering",
+        "devops-cloud-sre",
+        "system-design",
+        "mobile-engineering",
+        "cybersecurity",
+        "dsa-interview-prep",
+        "qa-sdet",
+    }.issubset(slugs)
+
+    be_res = await client.get("/api/roadmaps?domain=backend-engineering", headers=headers)
+    assert be_res.status_code == 200
+    be = be_res.json()
+    assert be["domain_slug"] == "backend-engineering"
+    assert be["total_topics"] >= 8
+    assert len(be["phases"]) >= 3
