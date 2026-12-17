@@ -213,8 +213,8 @@ export function AppShell({
       >
         <div className="flex h-13 items-center justify-between border-b border-[var(--border-subtle)] px-3">
           <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] font-mono text-xs font-bold text-white shadow-xs">
-              LF
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-white shadow-xs">
+              <Flame className="h-4 w-4" />
             </div>
             {!sidebarCollapsed && (
               <div className="flex flex-col leading-tight">
@@ -222,7 +222,7 @@ export function AppShell({
                   LearnForge
                 </span>
                 <span className="text-[10px] text-[var(--text-muted)]">
-                  AI + Java DSA OS
+                  Study &amp; Interview OS
                 </span>
               </div>
             )}

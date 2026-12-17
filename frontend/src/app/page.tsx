@@ -11,6 +11,9 @@ import {
   Flame,
   NotebookPen,
   Timer,
+  ArrowRight,
+  Circle,
+  Sparkles,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -20,19 +23,15 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
-  PieChart,
-  Pie,
-  Cell,
   LineChart,
   Line,
 } from "recharts";
 import { AppShell } from "@/components/layout/app-shell";
-import { StatCard } from "@/components/ui/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -40,6 +39,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
+import { useUIStore } from "@/stores/ui-store";
 import type {
   AnalyticsData,
   DailyPlan,
@@ -48,10 +48,16 @@ import type {
   StudySession,
 } from "@/lib/types";
 
-const PIE_COLORS = ["#5e6ad2", "#10b981", "#f59e0b", "#64748b"];
+function getGreeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return "Good morning";
+  if (hr < 17) return "Good afternoon";
+  return "Good evening";
+}
 
 export default function OverviewPage() {
   const queryClient = useQueryClient();
+  const user = useUIStore((s) => s.user);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
   const [ghOpen, setGhOpen] = useState(false);
@@ -89,8 +95,7 @@ export default function OverviewPage() {
         method: "POST",
         body: JSON.stringify({
           category: "ai",
-          title:
-            todayPlan?.recommended_ai?.topic_title || "AI Engineering Study",
+          title: todayPlan?.recommended_ai?.topic_title || "Focused Study Block",
           topic_id: todayPlan?.recommended_ai?.topic_id,
         }),
       }),
@@ -141,6 +146,18 @@ export default function OverviewPage() {
     },
   });
 
+  const toggleTask = useMutation({
+    mutationFn: ({ id, is_completed }: { id: string; is_completed: boolean }) =>
+      apiFetch(`/api/daily-plans/tasks/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_completed }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["daily-plan"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+
   const recordGhMutation = useMutation({
     mutationFn: () =>
       apiFetch("/api/github/activity/record", {
@@ -160,91 +177,201 @@ export default function OverviewPage() {
     },
   });
 
+  const firstName = user?.full_name?.split(" ")[0] || "Builder";
+  const hasStudyLogs = (analytics?.total_learning_hours ?? 0) > 0;
+  const hasDsaTrend = (analytics?.problems_solved ?? 0) > 0;
+
   return (
     <AppShell
-      title="Overview"
-      subtitle="Personal AI Engineering + Java DSA Command Center"
+      title="Home"
+      subtitle={`${user?.preferences?.daily_study_minutes || 180}m daily plan · ${user?.preferences?.timezone || "Asia/Kolkata"}`}
     >
-      <div className="space-y-4">
-        {/* Top Database-Backed KPI Cards */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          <StatCard
-            label="Overall Progress"
-            value={`${stats?.overall_progress ?? 0}%`}
-            progress={stats?.overall_progress ?? 0}
-          />
-          <StatCard
-            label="AI Engineering"
-            value={`${stats?.ai_engineering_progress ?? 0}%`}
-            progress={stats?.ai_engineering_progress ?? 0}
-          />
-          <StatCard
-            label="Java DSA"
-            value={`${stats?.java_dsa_progress ?? 0}%`}
-            progress={stats?.java_dsa_progress ?? 0}
-            subtext={`${stats?.problems_solved ?? 0} solved · ${stats?.problems_remaining ?? 0} remaining`}
-          />
-          <StatCard
-            label="Study Hours & Streak"
-            value={
-              <span className="flex items-baseline gap-2">
-                <span>{stats?.total_study_hours ?? 0}h</span>
-                <span className="inline-flex items-center gap-1 text-xs font-sans text-amber-400">
+      <div className="space-y-6">
+        {/* Conversational Hero Banner */}
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 md:p-6">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                <span className="inline-flex items-center gap-1 font-medium text-amber-400">
                   <Flame className="h-3.5 w-3.5" />
-                  {stats?.current_streak_days ?? 0}d
+                  {stats?.current_streak_days ?? 0}-day streak
                 </span>
-              </span>
-            }
-            subtext={`Projects: ${stats?.projects_completed ?? 0}/${stats?.total_projects ?? 7} completed`}
-          />
-          <StatCard
-            label="GitHub Contributions"
-            value={stats?.github_contributions ?? 0}
-            subtext={
-              stats?.github_pushed_today ? (
-                <span className="text-emerald-400">Pushed code today</span>
-              ) : (
-                "No push recorded today"
-              )
-            }
-          />
-        </div>
-
-        {/* Today's Learning Mission Card */}
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle>Today&apos;s Learning Mission</CardTitle>
-                <CardDescription>
-                  Scheduled AI Engineering, Java DSA, resources, and project task
-                </CardDescription>
+                <span>·</span>
+                <span>{todayPlan?.plan_date || "Today"}</span>
+                <span>·</span>
+                <span className="tabular-nums">
+                  {todayPlan?.completion_percentage ?? 0}% of today done
+                </span>
               </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="accent">
-                  {todayPlan?.completion_percentage ?? 0}% Daily Complete
-                </Badge>
+              <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+                {getGreeting()}, {firstName}. Here&apos;s what moves the needle today.
+              </h2>
+              <p className="max-w-2xl text-[13px] text-[var(--text-secondary)]">
+                Up next:{" "}
+                <span className="font-medium text-[var(--text-primary)]">
+                  {todayPlan?.recommended_ai?.topic_title || "Pick a topic"}
+                </span>{" "}
+                and{" "}
+                <span className="font-medium text-[var(--text-primary)]">
+                  {todayPlan?.recommended_dsa.map((d) => d.title).join(" & ") ||
+                    "2 Java DSA problems"}
+                </span>
+                .
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {activeSession ? (
                 <Link href="/today">
-                  <Button size="sm" variant="secondary">
-                    Open Full Planner
+                  <Button size="lg" variant="secondary">
+                    <Timer className="h-4 w-4 text-emerald-400" />
+                    Timer Active
                   </Button>
                 </Link>
-              </div>
+              ) : (
+                <Button size="lg" onClick={() => startTimer.mutate()}>
+                  <Play className="h-4 w-4" />
+                  Start Focus Session
+                </Button>
+              )}
+              <Link href="/roadmap">
+                <Button size="lg" variant="outline">
+                  Browse 12 Domains
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-3 md:grid-cols-3 text-xs">
-              <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  AI Topic Today
+          </div>
+
+          {/* Slim horizontal summary bar */}
+          <div className="mt-5 grid gap-4 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-4">
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs">
+                <span className="text-[var(--text-muted)]">Overall Mastery</span>
+                <span className="font-mono font-medium tabular-nums">
+                  {stats?.overall_progress ?? 0}%
+                </span>
+              </div>
+              <Progress value={stats?.overall_progress ?? 0} />
+            </div>
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs">
+                <span className="text-[var(--text-muted)]">AI Engineering</span>
+                <span className="font-mono font-medium tabular-nums">
+                  {stats?.ai_engineering_progress ?? 0}%
+                </span>
+              </div>
+              <Progress value={stats?.ai_engineering_progress ?? 0} />
+            </div>
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs">
+                <span className="text-[var(--text-muted)]">Java DSA</span>
+                <span className="font-mono font-medium tabular-nums">
+                  {stats?.problems_solved ?? 0} solved / {stats?.problems_remaining ?? 0} left
+                </span>
+              </div>
+              <Progress value={stats?.java_dsa_progress ?? 0} />
+            </div>
+            <div className="flex items-center justify-between text-xs">
+              <div>
+                <div className="text-[var(--text-muted)]">Hours &amp; GitHub</div>
+                <div className="mt-0.5 font-mono font-medium tabular-nums">
+                  {stats?.total_study_hours ?? 0}h logged · {stats?.github_contributions ?? 0} commits
                 </div>
-                <div className="font-medium text-sm">
-                  {todayPlan?.recommended_ai?.topic_title || "Loading..."}
+              </div>
+              <button
+                onClick={() => setGhOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-medium hover:border-[var(--border-strong)] cursor-pointer"
+              >
+                <GitCommitHorizontal className="h-3.5 w-3.5 text-emerald-400" />
+                Push
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Asymmetric 2-Column Workspace: Agenda (7) + Momentum & Today's Queue (5) */}
+        <div className="grid gap-5 lg:grid-cols-12">
+          {/* Left: Today's Actionable Queue */}
+          <Card className="lg:col-span-7">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Today&apos;s Study Queue</CardTitle>
+                <CardDescription>
+                  Check off sessions as you complete them — nothing is auto-completed
+                </CardDescription>
+              </div>
+              <Link
+                href="/today"
+                className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
+              >
+                Full planner &rarr;
+              </Link>
+            </CardHeader>
+            <CardContent className="divide-y divide-[var(--border-subtle)] p-0">
+              {(todayPlan?.tasks || []).slice(0, 6).map((task) => (
+                <div
+                  key={task.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--bg-hover)]/40 transition-colors"
+                >
+                  <button
+                    onClick={() =>
+                      toggleTask.mutate({
+                        id: task.id,
+                        is_completed: !task.is_completed,
+                      })
+                    }
+                    className="flex min-w-0 items-center gap-3 text-left cursor-pointer"
+                  >
+                    {task.is_completed ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                    ) : (
+                      <Circle className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                    )}
+                    <div className="min-w-0">
+                      <div
+                        className={`truncate text-[13px] font-medium ${
+                          task.is_completed
+                            ? "line-through text-[var(--text-muted)]"
+                            : "text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {task.title}
+                      </div>
+                      {task.scheduled_time && (
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          {task.scheduled_time} · {task.estimated_minutes}m
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                  <span className="shrink-0 font-mono text-[11px] uppercase text-[var(--text-muted)]">
+                    {task.category.replace("_", " ")}
+                  </span>
                 </div>
-                <div className="text-[11px] text-[var(--text-secondary)]">
-                  {todayPlan?.recommended_ai?.phase_title}
+              ))}
+            </CardContent>
+          </Card>
+
+          {/* Right: Recommended Topic + 2 DSA Problems */}
+          <div className="space-y-4 lg:col-span-5">
+            <Card>
+              <CardHeader>
+                <CardTitle>Focus Topic</CardTitle>
+                <CardDescription>
+                  {todayPlan?.recommended_ai?.phase_title || "Next up in your active domain"}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="text-sm font-semibold">
+                  {todayPlan?.recommended_ai?.topic_title || "All topics complete"}
                 </div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
+                {todayPlan?.recommended_ai?.practice_task && (
+                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {todayPlan.recommended_ai.practice_task}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2 pt-1">
                   {todayPlan?.recommended_ai?.topic_id && (
                     <Button
                       size="sm"
@@ -255,7 +382,7 @@ export default function OverviewPage() {
                       }
                     >
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                      Mark Topic Done
+                      Mark Done
                     </Button>
                   )}
                   <Button
@@ -264,233 +391,195 @@ export default function OverviewPage() {
                     onClick={() => setNoteOpen(true)}
                   >
                     <NotebookPen className="h-3.5 w-3.5" />
-                    Add Notes
+                    Quick Note
                   </Button>
+                  <Link href="/ai-engineering">
+                    <Button size="sm" variant="ghost">
+                      Open Workbench &rarr;
+                    </Button>
+                  </Link>
                 </div>
-              </div>
+              </CardContent>
+            </Card>
 
-              <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Java DSA Problems ({todayPlan?.recommended_dsa.length ?? 0})
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Today&apos;s Java DSA</CardTitle>
+                  <CardDescription>2 recommended picks</CardDescription>
                 </div>
-                <div className="space-y-1.5">
-                  {todayPlan?.recommended_dsa.map((p) => (
-                    <div
-                      key={p.id}
-                      className="flex items-center justify-between gap-2"
-                    >
+                <Link
+                  href="/dsa"
+                  className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
+                >
+                  All 469 &rarr;
+                </Link>
+              </CardHeader>
+              <CardContent className="divide-y divide-[var(--border-subtle)] p-0">
+                {todayPlan?.recommended_dsa.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
                       <a
                         href={p.leetcode_url || "#"}
                         target="_blank"
                         rel="noreferrer"
-                        className="truncate font-medium hover:text-[var(--accent-primary)] inline-flex items-center gap-1"
+                        className="inline-flex items-center gap-1 font-medium hover:text-[var(--accent-primary)]"
                       >
-                        {p.title}
+                        <span className="truncate">{p.title}</span>
                         {p.leetcode_url && <ExternalLink className="h-3 w-3 shrink-0" />}
                       </a>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => solveDsaMutation.mutate(p.id)}
-                      >
-                        Solve
-                      </Button>
+                      <div className="text-[11px] text-[var(--text-muted)]">
+                        {p.topic} · {p.difficulty}
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => solveDsaMutation.mutate(p.id)}
+                    >
+                      Solve
+                    </Button>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Calm Tabbed Analytics Instead of Empty Clutter */}
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle>Momentum &amp; Progress</CardTitle>
+                <CardDescription>
+                  Computed strictly from your logged sessions, solved problems, and commits
+                </CardDescription>
+              </div>
+              <Link
+                href="/analytics"
+                className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
+              >
+                Deep analytics &rarr;
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Tabs defaultValue="roadmap">
+              <TabsList>
+                <TabsTrigger value="roadmap">Roadmap Phases</TabsTrigger>
+                <TabsTrigger value="hours">Study Cadence</TabsTrigger>
+                <TabsTrigger value="dsa">DSA Velocity</TabsTrigger>
+                <TabsTrigger value="heatmap">GitHub Heatmap</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="roadmap" className="mt-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {(analytics?.roadmap_completion || []).map((ph) => (
+                    <div
+                      key={ph.phase_number}
+                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-2"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium">Phase {ph.phase_number}</span>
+                        <span className="font-mono text-[var(--text-muted)] tabular-nums">
+                          {ph.completed}/{ph.total}
+                        </span>
+                      </div>
+                      <Progress value={ph.percentage} />
                     </div>
                   ))}
                 </div>
-              </div>
+              </TabsContent>
 
-              <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Project &amp; Actions
-                </div>
-                <div className="font-medium">
-                  {todayPlan?.recommended_project_task || "Build active project milestone"}
-                </div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {activeSession ? (
-                    <Link href="/today">
+              <TabsContent value="hours" className="mt-4">
+                {!hasStudyLogs ? (
+                  <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--border-strong)] py-10 text-center">
+                    <Sparkles className="mb-2 h-5 w-5 text-[var(--accent-primary)]" />
+                    <div className="text-xs font-medium">No study sessions logged yet</div>
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      Hit &ldquo;Start Focus Session&rdquo; above to log your first real study block.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="h-56">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={analytics?.weekly_study_hours || []}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                        <XAxis dataKey="week_start" tick={{ fontSize: 10 }} stroke="var(--text-muted)" />
+                        <YAxis tick={{ fontSize: 10 }} stroke="var(--text-muted)" />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "var(--bg-surface)",
+                            borderColor: "var(--border-subtle)",
+                            fontSize: 12,
+                          }}
+                        />
+                        <Bar dataKey="ai_hours" stackId="a" fill="#f97316" name="Domain (hrs)" />
+                        <Bar dataKey="dsa_hours" stackId="a" fill="#10b981" name="DSA (hrs)" />
+                        <Bar dataKey="project_hours" stackId="a" fill="#eab308" name="Project/Rev (hrs)" />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="dsa" className="mt-4">
+                {!hasDsaTrend ? (
+                  <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--border-strong)] py-10 text-center">
+                    <div className="text-xs font-medium">Solve your first DSA problem to start the trend</div>
+                    <Link href="/dsa" className="mt-2">
                       <Button size="sm" variant="secondary">
-                        <Timer className="h-3.5 w-3.5 text-emerald-400" />
-                        Timer Running
+                        Open Java DSA Sheet
                       </Button>
                     </Link>
-                  ) : (
-                    <Button size="sm" onClick={() => startTimer.mutate()}>
-                      <Play className="h-3.5 w-3.5" />
-                      Start Timer
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setGhOpen(true)}
-                  >
-                    <GitCommitHorizontal className="h-3.5 w-3.5" />
-                    Record GitHub
-                  </Button>
+                  </div>
+                ) : (
+                  <div className="h-56">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={analytics?.dsa_weekly_trend || []}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                        <XAxis dataKey="week_start" tick={{ fontSize: 10 }} stroke="var(--text-muted)" />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 10 }} stroke="var(--text-muted)" />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "var(--bg-surface)",
+                            borderColor: "var(--border-subtle)",
+                            fontSize: 12,
+                          }}
+                        />
+                        <Line type="monotone" dataKey="solved" stroke="#10b981" strokeWidth={2} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="heatmap" className="mt-4">
+                <div className="grid grid-cols-15 sm:grid-cols-30 gap-1">
+                  {(ghActivity?.heatmap || []).map((cell) => (
+                    <div
+                      key={cell.date}
+                      title={`${cell.date}: ${cell.count} commit(s)`}
+                      className={`h-3.5 w-full rounded-[2px] border border-[var(--border-subtle)] ${
+                        cell.count === 0
+                          ? "bg-[var(--bg-elevated)]"
+                          : cell.count === 1
+                          ? "bg-emerald-900/70"
+                          : cell.count <= 3
+                          ? "bg-emerald-600/80"
+                          : "bg-emerald-400"
+                      }`}
+                    />
+                  ))}
                 </div>
-              </div>
-            </div>
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
-
-        {/* Progress Visualizations Grid */}
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Weekly Study Hours (AI vs DSA vs Project)</CardTitle>
-            </CardHeader>
-            <CardContent className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analytics?.weekly_study_hours || []}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                  <XAxis dataKey="week_start" tick={{ fontSize: 10 }} stroke="var(--text-muted)" />
-                  <YAxis tick={{ fontSize: 10 }} stroke="var(--text-muted)" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--bg-surface)",
-                      borderColor: "var(--border-subtle)",
-                      fontSize: 12,
-                    }}
-                  />
-                  <Bar dataKey="ai_hours" stackId="a" fill="#5e6ad2" name="AI (hrs)" />
-                  <Bar dataKey="dsa_hours" stackId="a" fill="#10b981" name="DSA (hrs)" />
-                  <Bar dataKey="project_hours" stackId="a" fill="#f59e0b" name="Project/Rev (hrs)" />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>DSA Problems Solved Per Week</CardTitle>
-            </CardHeader>
-            <CardContent className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={analytics?.dsa_weekly_trend || []}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                  <XAxis dataKey="week_start" tick={{ fontSize: 10 }} stroke="var(--text-muted)" />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} stroke="var(--text-muted)" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--bg-surface)",
-                      borderColor: "var(--border-subtle)",
-                      fontSize: 12,
-                    }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="solved"
-                    stroke="#10b981"
-                    strokeWidth={2}
-                    dot={{ r: 3 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>AI vs DSA Study Distribution</CardTitle>
-            </CardHeader>
-            <CardContent className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={analytics?.study_distribution || []}
-                    dataKey="minutes"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={70}
-                    label
-                  >
-                    {(analytics?.study_distribution || []).map((_entry, idx) => (
-                      <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Roadmap Completion by Phase</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2.5">
-              {(analytics?.roadmap_completion || []).map((ph) => (
-                <div key={ph.phase_number} className="space-y-1 text-xs">
-                  <div className="flex justify-between">
-                    <span className="truncate font-medium">
-                      Phase {ph.phase_number}
-                    </span>
-                    <span className="font-mono text-[var(--text-muted)]">
-                      {ph.completed}/{ph.total} ({ph.percentage}%)
-                    </span>
-                  </div>
-                  <Progress value={ph.percentage} />
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Monthly Activity + GitHub Heatmap */}
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Monthly Learning Activity</CardTitle>
-            </CardHeader>
-            <CardContent className="h-52">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analytics?.monthly_activity || []}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                  <XAxis dataKey="month" tick={{ fontSize: 10 }} stroke="var(--text-muted)" />
-                  <YAxis tick={{ fontSize: 10 }} stroke="var(--text-muted)" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--bg-surface)",
-                      borderColor: "var(--border-subtle)",
-                      fontSize: 12,
-                    }}
-                  />
-                  <Bar dataKey="study_hours" fill="#5e6ad2" name="Study hrs" />
-                  <Bar dataKey="problems_solved" fill="#10b981" name="DSA solved" />
-                  <Bar dataKey="commits" fill="#f59e0b" name="Commits" />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>GitHub Contribution Heatmap (90 Days)</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-15 gap-1">
-                {(ghActivity?.heatmap || []).map((cell) => (
-                  <div
-                    key={cell.date}
-                    title={`${cell.date}: ${cell.count} commit(s)`}
-                    className={`h-3.5 w-full rounded-[2px] border border-[var(--border-subtle)] ${
-                      cell.count === 0
-                        ? "bg-[var(--bg-elevated)]"
-                        : cell.count === 1
-                        ? "bg-emerald-900/70"
-                        : cell.count <= 3
-                        ? "bg-emerald-600/80"
-                        : "bg-emerald-400"
-                    }`}
-                  />
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
       </div>
 
       {/* Quick Add Topic Notes Modal */}

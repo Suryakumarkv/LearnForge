@@ -10,13 +10,13 @@ const badgeVariants = cva(
         default:
           "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]",
         accent:
-          "border-indigo-500/30 bg-indigo-500/15 text-indigo-400",
+          "border-orange-500/25 bg-orange-500/10 text-orange-400",
         success:
-          "border-emerald-500/30 bg-emerald-500/12 text-emerald-400",
+          "border-emerald-500/25 bg-emerald-500/10 text-emerald-400",
         warning:
-          "border-amber-500/30 bg-amber-500/12 text-amber-400",
+          "border-amber-500/25 bg-amber-500/10 text-amber-400",
         danger:
-          "border-rose-500/30 bg-rose-500/12 text-rose-400",
+          "border-rose-500/25 bg-rose-500/10 text-rose-400",
       },
     },
     defaultVariants: {
