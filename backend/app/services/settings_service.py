@@ -48,6 +48,7 @@ class SettingsService:
         pref_fields = (
             "primary_career_goal",
             "secondary_career_goal",
+            "active_domain_slug",
             "dsa_language",
             "ai_language",
             "backend_framework",

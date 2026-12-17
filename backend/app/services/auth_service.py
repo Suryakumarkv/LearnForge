@@ -1,5 +1,7 @@
 """Authentication business logic."""
 
+import uuid
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -48,6 +50,22 @@ class AuthService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Account is inactive.",
             )
+        token = create_access_token(subject=str(user.id))
+        return TokenResponse(
+            access_token=token,
+            user=UserResponse.model_validate(user),
+        )
+
+    def create_guest_session(self) -> TokenResponse:
+        """Create an isolated guest workspace pre-seeded with all 12 engineering domains."""
+        guest_id = uuid.uuid4().hex[:10]
+        user = self.repo.create_user(
+            email=f"guest-{guest_id}@learnforge.dev",
+            full_name="Guest Learner",
+            hashed_password=hash_password(uuid.uuid4().hex),
+            onboarding_completed=True,
+        )
+        seed_user_workspace(self.db, user.id)
         token = create_access_token(subject=str(user.id))
         return TokenResponse(
             access_token=token,

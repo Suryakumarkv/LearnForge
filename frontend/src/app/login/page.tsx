@@ -111,6 +111,26 @@ export default function LoginPage() {
               <Button type="submit" className="w-full" disabled={isSubmitting}>
                 {isSubmitting ? "Signing in..." : "Sign in"}
               </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                onClick={async () => {
+                  setServerError(null);
+                  try {
+                    const res = await apiFetch<TokenResponse>("/api/auth/guest", {
+                      method: "POST",
+                    });
+                    setAuth(res.access_token, res.user);
+                    router.push("/roadmap");
+                  } catch {
+                    setServerError("Unable to start guest session.");
+                  }
+                }}
+              >
+                Explore as Guest (All 12 Domains)
+              </Button>
             </form>
 
             <div className="mt-4 border-t border-[var(--border-subtle)] pt-3 text-center text-xs text-[var(--text-muted)]">

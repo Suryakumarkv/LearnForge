@@ -503,4 +503,82 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
             },
         ],
     },
+    {
+        "domain_slug": "embedded-systems",
+        "title": "Embedded Systems, C/C++ & Firmware Roadmap",
+        "target_role": "Embedded / Firmware / Systems Engineer",
+        "duration_months": 4,
+        "description": "C/C++ memory & pointers, RTOS scheduling, UART/SPI/I2C protocols, interrupts/DMA, Linux kernel basics, and embedded interviews.",
+        "phases": [
+            {
+                "phase_number": 1,
+                "title": "Phase 1: Low-Level C, Memory & Peripherals",
+                "description": "Pointers, volatile, bit manipulation, memory layout, UART/SPI/I2C, and interrupt handlers.",
+                "project_assignment": "Write a ring-buffer UART driver and state machine in C.",
+                "resources": [
+                    ("cppreference.com (C & C++)", "https://en.cppreference.com/w/", "cppreference", "Documentation", "Canonical C/C++ language and standard library reference."),
+                    ("Jacob Sorber — Embedded & C Programming", "https://www.youtube.com/@JacobSorber", "YouTube", "YouTube playlist", "Practical C memory, pointers, concurrency, and systems programming."),
+                ],
+                "modules": [
+                    {
+                        "title": "C Internals & Communication Buses",
+                        "description": "Memory layout, volatile, interrupts, and serial buses.",
+                        "topics": [
+                            _topic("C Memory Layout, Pointers & Volatile", "Intermediate", 90, [], ["Trace stack/heap/bss segments and write lock-free ring buffer"], ["Stack vs heap vs .bss/.data", "volatile & const semantics", "Bitfields & alignment"]),
+                            _topic("Interrupts, DMA & Serial Protocols (UART/SPI/I2C)", "Intermediate", 90, ["C Memory Layout, Pointers & Volatile"], ["Compare SPI vs I2C vs UART timing and ISR latency rules"], ["ISR reentrancy & debouncing", "I2C pull-ups & ACK", "DMA double buffering"]),
+                        ],
+                    }
+                ],
+            },
+            {
+                "phase_number": 2,
+                "title": "Phase 2: RTOS, Concurrency & Embedded Interviews",
+                "description": "FreeRTOS tasks, mutex priority inversion, watchdog timers, and firmware interview coding.",
+                "project_assignment": "Implement multi-task sensor acquisition with FreeRTOS queues and watchdog.",
+                "resources": [
+                    ("FreeRTOS Official Documentation", "https://www.freertos.org/Documentation/RTOS_book.html", "FreeRTOS", "Documentation", "Tasks, queues, semaphores, and real-time scheduling."),
+                ],
+                "modules": [
+                    {
+                        "title": "RTOS & Firmware Interviews",
+                        "description": "Priority inheritance, deadlocks, and C bit-manipulation drills.",
+                        "topics": [
+                            _topic("RTOS Scheduling, Semaphores & Priority Inversion", "Advanced", 90, ["Interrupts, DMA & Serial Protocols (UART/SPI/I2C)"], ["Solve priority inversion using priority inheritance mutexes"], ["Preemptive tick scheduling", "Mutex vs binary semaphore", "Watchdog & brownout safety"]),
+                            _topic("Embedded C & Systems Interview Drills", "Intermediate", 90, ["RTOS Scheduling, Semaphores & Priority Inversion"], ["Implement aligned_malloc, endianness swap, and bit-ring buffer"], ["Custom allocator design", "Endianness & bitmasks", "Hardware bring-up debugging"]),
+                        ],
+                    }
+                ],
+            },
+        ],
+    },
+    {
+        "domain_slug": "behavioral-interviews",
+        "title": "Behavioral, Leadership & Engineering Interviews Roadmap",
+        "target_role": "All Engineering Roles (SDE / AI / Senior)",
+        "duration_months": 1,
+        "description": "STAR storytelling bank, conflict & ownership scenarios, engineering trade-off communication, and salary/offer negotiation.",
+        "phases": [
+            {
+                "phase_number": 1,
+                "title": "Phase 1: STAR Story Bank & Core Engineering Signals",
+                "description": "Craft 8 metrics-backed stories covering ownership, ambiguity, failure recovery, and cross-team conflict.",
+                "project_assignment": "Write and rehearse 8 STAR stories tailored to your target engineering role.",
+                "resources": [
+                    ("Tech Interview Handbook — Behavioral", "https://www.techinterviewhandbook.org/behavioral-interview/", "Tech Interview Handbook", "Documentation", "Structured guide to STAR stories and top behavioral questions."),
+                    ("Jeff Su — Career & Interview Prep", "https://www.youtube.com/@JeffSu", "YouTube", "YouTube playlist", "Clear, practical frameworks for STAR behavioral interviews."),
+                ],
+                "modules": [
+                    {
+                        "title": "Storytelling, Leadership & Offer Negotiation",
+                        "description": "Structured answers, architecture storytelling, and negotiation.",
+                        "topics": [
+                            _topic("STAR Framework & Impact Metrics", "Beginner", 60, [], ["Draft 5 STAR stories with concrete latency, cost, or reliability metrics"], ["Situation-Task-Action-Result", "Quantifying technical impact", "I vs We clarity"]),
+                            _topic("Ownership, Conflict Resolution & Failure Recovery", "Intermediate", 60, ["STAR Framework & Impact Metrics"], ["Prepare stories for missed deadline, tech disagreement, and prod incident"], ["Blameless postmortem framing", "Disagree & commit", "Mentoring & code reviews"]),
+                            _topic("Project Deep-Dive Walkthroughs & Negotiation", "Intermediate", 60, ["Ownership, Conflict Resolution & Failure Recovery"], ["Deliver a crisp 5-minute architecture pitch for your flagship project"], ["Trade-off articulation", "Questions for interviewers", "Offer evaluation & negotiation"]),
+                        ],
+                    }
+                ],
+            },
+        ],
+    },
 ]

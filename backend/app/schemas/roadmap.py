@@ -115,6 +115,8 @@ class ResourceResponse(BaseModel):
     id: uuid.UUID
     phase_id: Optional[uuid.UUID]
     topic_id: Optional[uuid.UUID]
+    domain_slug: Optional[str] = None
+    domain_title: Optional[str] = None
     title: str
     url: str
     platform: str

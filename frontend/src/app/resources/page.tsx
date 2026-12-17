@@ -28,7 +28,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
-import type { LearningResource } from "@/lib/types";
+import type { DomainRoadmapSummary, LearningResource } from "@/lib/types";
 
 const resourceSchema = z.object({
   title: z.string().min(2, "Title is required"),
@@ -43,15 +43,22 @@ type ResourceFormValues = z.infer<typeof resourceSchema>;
 export default function ResourcesPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [domainFilter, setDomainFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
+  const { data: domains = [] } = useQuery({
+    queryKey: ["roadmap", "domains"],
+    queryFn: () => apiFetch<DomainRoadmapSummary[]>("/api/roadmaps/domains"),
+  });
+
   const { data: resources = [], isLoading } = useQuery({
-    queryKey: ["resources", search, typeFilter, bookmarkedOnly],
+    queryKey: ["resources", search, domainFilter, typeFilter, bookmarkedOnly],
     queryFn: () => {
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
+      if (domainFilter) params.set("domain", domainFilter);
       if (typeFilter) params.set("resource_type", typeFilter);
       if (bookmarkedOnly) params.set("bookmarked", "true");
       const qs = params.toString();
@@ -178,6 +185,19 @@ export default function ResourcesPage() {
               />
             </div>
             <select
+              value={domainFilter}
+              onChange={(e) => setDomainFilter(e.target.value)}
+              className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs"
+            >
+              <option value="">All Domains</option>
+              <option value="dsa">DSA &amp; Coding Interviews</option>
+              {domains.map((d) => (
+                <option key={d.id} value={d.domain_slug}>
+                  {d.title.replace(" Roadmap", "")}
+                </option>
+              ))}
+            </select>
+            <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
               className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs"
@@ -231,6 +251,9 @@ export default function ResourcesPage() {
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <Badge variant="accent">{res.platform}</Badge>
                         <Badge>{res.resource_type}</Badge>
+                        {res.domain_title && (
+                          <Badge>{res.domain_title.replace(" Roadmap", "")}</Badge>
+                        )}
                         {res.url_verified ? (
                           <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
                             <CheckCircle2 className="h-3 w-3" /> Verified

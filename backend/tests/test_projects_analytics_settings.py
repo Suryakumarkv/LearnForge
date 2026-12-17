@@ -28,12 +28,14 @@ async def test_projects_and_real_dashboard_analytics(client: httpx.AsyncClient):
     assert dash0["problems_solved"] == 0
     assert dash0["total_study_hours"] == 0.0
     assert dash0["projects_completed"] == 0
-    assert dash0["total_projects"] == 7
+    assert dash0["total_projects"] >= 16
 
-    # List seeded 7 projects and complete first project + its tasks
+    # List seeded cross-domain projects (7 AI + 9 other domains) and complete first project + its tasks
     projects = (await client.get("/api/projects", headers=headers)).json()
-    assert len(projects) == 7
+    assert len(projects) >= 16
     assert projects[0]["title"] == "FastAPI Backend Application"
+    ai_projects = (await client.get("/api/projects?domain=ai-engineering", headers=headers)).json()
+    assert len(ai_projects) == 7
 
     first_proj = projects[0]
     for task in first_proj["tasks"]:

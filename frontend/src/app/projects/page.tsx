@@ -23,7 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
-import type { KanbanStatus, ProjectItem } from "@/lib/types";
+import type { DomainRoadmapSummary, KanbanStatus, ProjectItem } from "@/lib/types";
 
 const KANBAN_COLUMNS: KanbanStatus[] = [
   "Backlog",
@@ -35,6 +35,7 @@ const KANBAN_COLUMNS: KanbanStatus[] = [
 
 export default function ProjectsPage() {
   const queryClient = useQueryClient();
+  const [domainFilter, setDomainFilter] = useState("");
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newMilestoneTitle, setNewMilestoneTitle] = useState("");
@@ -43,9 +44,17 @@ export default function ProjectsPage() {
   const [newProjDesc, setNewProjDesc] = useState("");
   const [newProjStack, setNewProjStack] = useState("Python, FastAPI");
 
+  const { data: domains = [] } = useQuery({
+    queryKey: ["roadmap", "domains"],
+    queryFn: () => apiFetch<DomainRoadmapSummary[]>("/api/roadmaps/domains"),
+  });
+
   const { data: projects = [], isLoading } = useQuery({
-    queryKey: ["projects"],
-    queryFn: () => apiFetch<ProjectItem[]>("/api/projects"),
+    queryKey: ["projects", domainFilter],
+    queryFn: () =>
+      apiFetch<ProjectItem[]>(
+        `/api/projects${domainFilter ? `?domain=${encodeURIComponent(domainFilter)}` : ""}`
+      ),
   });
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || null;
@@ -132,10 +141,24 @@ export default function ProjectsPage() {
       title="Projects"
       subtitle="Portfolio engineering Kanban board with milestones, tasks, and GitHub links"
       actions={
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-3.5 w-3.5" />
-          New Project
-        </Button>
+        <div className="flex items-center gap-2">
+          <select
+            value={domainFilter}
+            onChange={(e) => setDomainFilter(e.target.value)}
+            className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs"
+          >
+            <option value="">All Domains ({projects.length})</option>
+            {domains.map((d) => (
+              <option key={d.id} value={d.domain_slug}>
+                {d.title.replace(" Roadmap", "")}
+              </option>
+            ))}
+          </select>
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            New Project
+          </Button>
+        </div>
       }
     >
       {isLoading ? (

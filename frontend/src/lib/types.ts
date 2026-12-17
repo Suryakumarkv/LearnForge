@@ -87,6 +87,8 @@ export interface LearningResource {
   id: string;
   phase_id: string | null;
   topic_id: string | null;
+  domain_slug?: string | null;
+  domain_title?: string | null;
   title: string;
   url: string;
   platform: string;
@@ -390,6 +392,7 @@ export interface ProjectTask {
 export interface ProjectItem {
   id: string;
   phase_id: string | null;
+  domain_slug?: string;
   title: string;
   description: string;
   tech_stack: string[];

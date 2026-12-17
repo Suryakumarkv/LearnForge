@@ -22,6 +22,7 @@ router = APIRouter(prefix="/api/resources", tags=["Resources"])
 @router.get("", response_model=List[ResourceResponse])
 def list_resources(
     phase_id: Optional[uuid.UUID] = Query(default=None),
+    domain: Optional[str] = Query(default=None),
     resource_type: Optional[str] = Query(default=None),
     platform: Optional[str] = Query(default=None),
     bookmarked: Optional[bool] = Query(default=None),
@@ -29,10 +30,11 @@ def list_resources(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> List[ResourceResponse]:
-    """List and filter learning resources."""
+    """List and filter learning resources across any engineering domain."""
     return RoadmapService(db).list_resources(
         current_user.id,
         phase_id=phase_id,
+        domain=domain,
         resource_type=resource_type,
         platform=platform,
         bookmarked=bookmarked,

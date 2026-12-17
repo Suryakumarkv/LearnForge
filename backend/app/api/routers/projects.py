@@ -1,9 +1,9 @@
 """Projects Kanban, milestones, and tasks endpoints."""
 
 import uuid
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -25,11 +25,12 @@ router = APIRouter(prefix="/api/projects", tags=["Projects"])
 
 @router.get("", response_model=List[ProjectResponse])
 def list_projects(
+    domain: Optional[str] = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> List[ProjectResponse]:
     """List all seeded and custom portfolio projects with milestones and Kanban tasks."""
-    return ProjectService(db).list_projects(current_user.id)
+    return ProjectService(db).list_projects(current_user.id, domain_slug=domain)
 
 
 @router.post("", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)

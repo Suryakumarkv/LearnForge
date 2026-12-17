@@ -220,14 +220,35 @@ class RoadmapService:
         self,
         user_id: uuid.UUID,
         phase_id: Optional[uuid.UUID] = None,
+        domain: Optional[str] = None,
         resource_type: Optional[str] = None,
         platform: Optional[str] = None,
         bookmarked: Optional[bool] = None,
         search: Optional[str] = None,
     ) -> List[ResourceResponse]:
+        seed_roadmap_and_resources(self.db, user_id)
+        # Map phase_id -> (domain_slug, domain_title)
+        phase_domain_map: dict[uuid.UUID, tuple[str, str]] = {}
+        for ph, rm in self.db.execute(
+            select(RoadmapPhase, Roadmap)
+            .join(Roadmap, RoadmapPhase.roadmap_id == Roadmap.id)
+            .where(Roadmap.user_id == user_id)
+        ):
+            phase_domain_map[ph.id] = (rm.domain_slug, rm.title)
+
         stmt = select(LearningResource).where(LearningResource.user_id == user_id)
         if phase_id is not None:
             stmt = stmt.where(LearningResource.phase_id == phase_id)
+        if domain:
+            if domain == "dsa":
+                stmt = stmt.where(LearningResource.phase_id == None)  # noqa: E711
+            else:
+                matching_phase_ids = [
+                    pid for pid, (dslug, _) in phase_domain_map.items() if dslug == domain
+                ]
+                if not matching_phase_ids:
+                    return []
+                stmt = stmt.where(LearningResource.phase_id.in_(matching_phase_ids))
         if resource_type:
             stmt = stmt.where(LearningResource.resource_type == resource_type)
         if platform:
@@ -243,7 +264,16 @@ class RoadmapService:
             )
         stmt = stmt.order_by(LearningResource.is_bookmarked.desc(), LearningResource.title.asc())
         items = list(self.db.scalars(stmt))
-        return [ResourceResponse.model_validate(r) for r in items]
+        out: List[ResourceResponse] = []
+        for r in items:
+            dto = ResourceResponse.model_validate(r)
+            if r.phase_id and r.phase_id in phase_domain_map:
+                dto.domain_slug, dto.domain_title = phase_domain_map[r.phase_id]
+            elif r.phase_id is None:
+                dto.domain_slug = "dsa"
+                dto.domain_title = "DSA & Coding Interviews"
+            out.append(dto)
+        return out
 
     def create_resource(
         self,

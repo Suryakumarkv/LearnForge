@@ -28,6 +28,9 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         index=True,
         nullable=True,
     )
+    domain_slug: Mapped[str] = mapped_column(
+        String(80), default="ai-engineering", index=True, nullable=False
+    )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     tech_stack: Mapped[list] = mapped_column(JSON, default=list, nullable=False)

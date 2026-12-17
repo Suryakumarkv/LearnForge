@@ -41,6 +41,9 @@ KNOWN_VALID_HOSTS = {
     "playwright.dev",
     "docs.pytest.org",
     "grafana.com",
+    "en.cppreference.com",
+    "www.freertos.org",
+    "www.techinterviewhandbook.org",
 }
 
 

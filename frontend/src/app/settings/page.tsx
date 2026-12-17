@@ -9,12 +9,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiFetch, type AuthUser } from "@/lib/api";
 import { useUIStore } from "@/stores/ui-store";
-import type { ReminderRule } from "@/lib/types";
+import type { DomainRoadmapSummary, ReminderRule } from "@/lib/types";
 
 function PreferencesForm({ user }: { user: AuthUser }) {
   const queryClient = useQueryClient();
   const { setUser, setTheme } = useUIStore();
   const p = user.preferences;
+
+  const { data: domains = [] } = useQuery({
+    queryKey: ["roadmap", "domains"],
+    queryFn: () => apiFetch<DomainRoadmapSummary[]>("/api/roadmaps/domains"),
+  });
+
+  const [activeDomain, setActiveDomain] = useState(p?.active_domain_slug ?? "ai-engineering");
 
   const [dailyMinutes, setDailyMinutes] = useState(String(p?.daily_study_minutes ?? 180));
   const [aiMinutes, setAiMinutes] = useState(String(p?.ai_allocation_minutes ?? 90));
@@ -38,6 +45,7 @@ function PreferencesForm({ user }: { user: AuthUser }) {
       apiFetch<AuthUser>("/api/settings", {
         method: "PATCH",
         body: JSON.stringify({
+          active_domain_slug: activeDomain,
           daily_study_minutes: parseInt(dailyMinutes, 10) || 180,
           ai_allocation_minutes: parseInt(aiMinutes, 10) || 90,
           dsa_allocation_minutes: parseInt(dsaMinutes, 10) || 60,
@@ -72,6 +80,27 @@ function PreferencesForm({ user }: { user: AuthUser }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-xs">
+        <div>
+          <label className="mb-1 block text-[var(--text-secondary)]">
+            Primary Study &amp; Interview Domain
+          </label>
+          <select
+            value={activeDomain}
+            onChange={(e) => setActiveDomain(e.target.value)}
+            className="h-8 w-full max-w-md rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+          >
+            {domains.length > 0 ? (
+              domains.map((d) => (
+                <option key={d.id} value={d.domain_slug}>
+                  {d.title} ({d.target_role})
+                </option>
+              ))
+            ) : (
+              <option value={activeDomain}>{activeDomain}</option>
+            )}
+          </select>
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label className="mb-1 block text-[var(--text-secondary)]">Daily Study Minutes</label>

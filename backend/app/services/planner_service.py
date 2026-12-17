@@ -58,12 +58,20 @@ class PlannerService:
         except Exception:
             return date.today()
 
+    def _active_domain(self, user_id: uuid.UUID) -> str:
+        prefs = self.db.scalar(
+            select(UserPreferences).where(UserPreferences.user_id == user_id)
+        )
+        return prefs.active_domain_slug if prefs and prefs.active_domain_slug else "ai-engineering"
+
     def get_or_create_plan(
         self,
         user_id: uuid.UUID,
         target_date: Optional[date] = None,
+        domain_slug: Optional[str] = None,
     ) -> DailyPlanResponse:
         plan_date = target_date or self._user_today(user_id)
+        active_domain = domain_slug or self._active_domain(user_id)
         plan = self.db.scalar(
             select(DailyPlan)
             .where(DailyPlan.user_id == user_id, DailyPlan.plan_date == plan_date)
@@ -71,11 +79,13 @@ class PlannerService:
         )
 
         if plan is None:
-            plan = self._generate_daily_plan(user_id, plan_date)
+            plan = self._generate_daily_plan(user_id, plan_date, active_domain)
 
-        return self._build_plan_response(user_id, plan)
+        return self._build_plan_response(user_id, plan, active_domain)
 
-    def _generate_daily_plan(self, user_id: uuid.UUID, plan_date: date) -> DailyPlan:
+    def _generate_daily_plan(
+        self, user_id: uuid.UUID, plan_date: date, active_domain: str = "ai-engineering"
+    ) -> DailyPlan:
         seed_user_workspace(self.db, user_id)
         prefs = self.db.scalar(
             select(UserPreferences).where(UserPreferences.user_id == user_id)
@@ -96,14 +106,14 @@ class PlannerService:
         self.db.add(plan)
         self.db.flush()
 
-        # Find next incomplete AI topic
+        # Find next incomplete topic in active domain
         next_topic = self.db.scalar(
             select(Topic)
             .join(RoadmapPhase, Topic.phase_id == RoadmapPhase.id)
             .join(Roadmap, RoadmapPhase.roadmap_id == Roadmap.id)
             .where(
                 Roadmap.user_id == user_id,
-                Roadmap.domain_slug == "ai-engineering",
+                Roadmap.domain_slug == active_domain,
                 Topic.status != "Completed",
             )
             .order_by(RoadmapPhase.phase_number.asc(), Topic.order_index.asc())
@@ -453,7 +463,10 @@ class PlannerService:
                     topic.status = "In Progress"
 
     def _build_plan_response(
-        self, user_id: uuid.UUID, plan: DailyPlan
+        self,
+        user_id: uuid.UUID,
+        plan: DailyPlan,
+        active_domain: str = "ai-engineering",
     ) -> DailyPlanResponse:
         tasks = sorted(plan.tasks, key=lambda t: t.order_index)
         total = len(tasks)
@@ -477,14 +490,14 @@ class PlannerService:
         task_minutes = sum(t.actual_minutes for t in tasks)
         actual_minutes = max(session_minutes, task_minutes)
 
-        # Recommended AI topic + resources
+        # Recommended domain topic + resources
         next_topic = self.db.scalar(
             select(Topic)
             .join(RoadmapPhase, Topic.phase_id == RoadmapPhase.id)
             .join(Roadmap, RoadmapPhase.roadmap_id == Roadmap.id)
             .where(
                 Roadmap.user_id == user_id,
-                Roadmap.domain_slug == "ai-engineering",
+                Roadmap.domain_slug == active_domain,
                 Topic.status != "Completed",
             )
             .order_by(RoadmapPhase.phase_number.asc(), Topic.order_index.asc())

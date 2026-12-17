@@ -35,6 +35,7 @@ class ProjectResponse(BaseModel):
 
     id: uuid.UUID
     phase_id: Optional[uuid.UUID]
+    domain_slug: str = "ai-engineering"
     title: str
     description: str
     tech_stack: List[str]
@@ -55,6 +56,7 @@ class ProjectCreateRequest(BaseModel):
     description: str = ""
     tech_stack: List[str] = []
     phase_id: Optional[uuid.UUID] = None
+    domain_slug: str = "ai-engineering"
     github_repo_url: str = ""
     demo_url: str = ""
     status: str = Field(
@@ -194,6 +196,7 @@ class SettingsUpdateRequest(BaseModel):
     full_name: Optional[str] = Field(default=None, min_length=2, max_length=150)
     primary_career_goal: Optional[str] = None
     secondary_career_goal: Optional[str] = None
+    active_domain_slug: Optional[str] = None
     dsa_language: Optional[str] = None
     ai_language: Optional[str] = None
     backend_framework: Optional[str] = None

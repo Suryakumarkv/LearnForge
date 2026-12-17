@@ -24,17 +24,28 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { apiFetch } from "@/lib/api";
 import { formatMinutes } from "@/lib/utils";
-import type { DailyPlan, StudySession } from "@/lib/types";
+import type { DailyPlan, DomainRoadmapSummary, StudySession } from "@/lib/types";
 
 export default function TodaysLearningPage() {
   const queryClient = useQueryClient();
+  const [selectedDomain, setSelectedDomain] = useState<string>("");
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskCat, setNewTaskCat] = useState("ai");
   const [elapsedSec, setElapsedSec] = useState(0);
 
+  const { data: domains = [] } = useQuery({
+    queryKey: ["roadmap", "domains"],
+    queryFn: () => apiFetch<DomainRoadmapSummary[]>("/api/roadmaps/domains"),
+  });
+
   const { data: plan, isLoading } = useQuery({
-    queryKey: ["daily-plan", "today"],
-    queryFn: () => apiFetch<DailyPlan>("/api/daily-plans/today"),
+    queryKey: ["daily-plan", "today", selectedDomain],
+    queryFn: () =>
+      apiFetch<DailyPlan>(
+        `/api/daily-plans/today${
+          selectedDomain ? `?domain=${encodeURIComponent(selectedDomain)}` : ""
+        }`
+      ),
   });
 
   const { data: activeSession } = useQuery({
@@ -132,15 +143,31 @@ export default function TodaysLearningPage() {
       title="Today's Learning"
       subtitle="Daily mission, live study timer, and execution checklist"
       actions={
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => rolloverMutation.mutate()}
-          disabled={rolloverMutation.isPending}
-        >
-          <RotateCw className="h-3.5 w-3.5" />
-          Rollover Yesterday
-        </Button>
+        <div className="flex items-center gap-2">
+          {domains.length > 0 && (
+            <select
+              value={selectedDomain}
+              onChange={(e) => setSelectedDomain(e.target.value)}
+              className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs"
+            >
+              <option value="">Active Profile Domain</option>
+              {domains.map((d) => (
+                <option key={d.id} value={d.domain_slug}>
+                  {d.title.replace(" Roadmap", "")}
+                </option>
+              ))}
+            </select>
+          )}
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => rolloverMutation.mutate()}
+            disabled={rolloverMutation.isPending}
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+            Rollover Yesterday
+          </Button>
+        </div>
       }
     >
       {isLoading || !plan ? (

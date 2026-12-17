@@ -24,6 +24,7 @@ class UserPreferencesResponse(BaseModel):
     id: uuid.UUID
     primary_career_goal: str
     secondary_career_goal: str
+    active_domain_slug: str = "ai-engineering"
     dsa_language: str
     ai_language: str
     backend_framework: str

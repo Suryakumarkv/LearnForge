@@ -28,29 +28,29 @@ class ProjectService:
         self.db = db
 
     def seed_projects(self, user_id: uuid.UUID) -> None:
-        existing = self.db.scalar(
-            select(Project.id).where(Project.user_id == user_id).limit(1)
+        existing_titles = set(
+            self.db.scalars(select(Project.title).where(Project.user_id == user_id))
         )
-        if existing is not None:
-            return
 
-        roadmap = self.db.scalar(
-            select(Roadmap).where(
-                Roadmap.user_id == user_id,
-                Roadmap.domain_slug == "ai-engineering",
-            )
+        roadmaps = list(
+            self.db.scalars(select(Roadmap).where(Roadmap.user_id == user_id))
         )
-        phase_by_num = {}
-        if roadmap is not None:
+        roadmap_by_slug = {r.domain_slug: r for r in roadmaps}
+        phases_by_domain_num: dict[tuple[str, int], uuid.UUID] = {}
+        for slug, rm in roadmap_by_slug.items():
             for ph in self.db.scalars(
-                select(RoadmapPhase).where(RoadmapPhase.roadmap_id == roadmap.id)
+                select(RoadmapPhase).where(RoadmapPhase.roadmap_id == rm.id)
             ):
-                phase_by_num[ph.phase_number] = ph.id
+                phases_by_domain_num[(slug, ph.phase_number)] = ph.id
 
         for idx, pdef in enumerate(SEED_PROJECTS):
+            if pdef["title"] in existing_titles:
+                continue
+            domain_slug = pdef.get("domain_slug", "ai-engineering")
             project = Project(
                 user_id=user_id,
-                phase_id=phase_by_num.get(pdef["phase_number"]),
+                domain_slug=domain_slug,
+                phase_id=phases_by_domain_num.get((domain_slug, pdef["phase_number"])),
                 title=pdef["title"],
                 description=pdef["description"],
                 tech_stack=pdef["tech_stack"],
@@ -81,16 +81,19 @@ class ProjectService:
                 )
         self.db.commit()
 
-    def list_projects(self, user_id: uuid.UUID) -> List[ProjectResponse]:
+    def list_projects(
+        self, user_id: uuid.UUID, domain_slug: str | None = None
+    ) -> List[ProjectResponse]:
         self.seed_projects(user_id)
-        rows = list(
-            self.db.scalars(
-                select(Project)
-                .where(Project.user_id == user_id)
-                .options(selectinload(Project.milestones), selectinload(Project.tasks))
-                .order_by(Project.order_index.asc())
-            )
+        stmt = (
+            select(Project)
+            .where(Project.user_id == user_id)
+            .options(selectinload(Project.milestones), selectinload(Project.tasks))
+            .order_by(Project.order_index.asc())
         )
+        if domain_slug:
+            stmt = stmt.where(Project.domain_slug == domain_slug)
+        rows = list(self.db.scalars(stmt))
         return [self._to_response(p) for p in rows]
 
     def create_project(
@@ -99,6 +102,7 @@ class ProjectService:
         count = len(self.list_projects(user_id))
         project = Project(
             user_id=user_id,
+            domain_slug=payload.domain_slug,
             phase_id=payload.phase_id,
             title=payload.title.strip(),
             description=payload.description.strip(),
@@ -261,6 +265,7 @@ class ProjectService:
         return ProjectResponse(
             id=p.id,
             phase_id=p.phase_id,
+            domain_slug=p.domain_slug,
             title=p.title,
             description=p.description,
             tech_stack=list(p.tech_stack),

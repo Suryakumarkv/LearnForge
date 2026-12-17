@@ -24,11 +24,14 @@ router = APIRouter(prefix="/api/daily-plans", tags=["Daily Planner"])
 @router.get("/today", response_model=DailyPlanResponse)
 def get_today_plan(
     target_date: Optional[date] = Query(default=None),
+    domain: Optional[str] = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> DailyPlanResponse:
-    """Return or auto-generate the daily study plan for today (or a specific date)."""
-    return PlannerService(db).get_or_create_plan(current_user.id, target_date=target_date)
+    """Return or auto-generate the daily study plan for today (or a specific date/domain)."""
+    return PlannerService(db).get_or_create_plan(
+        current_user.id, target_date=target_date, domain_slug=domain
+    )
 
 
 @router.post("/rollover", response_model=DailyPlanResponse)

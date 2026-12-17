@@ -61,6 +61,7 @@ export interface UserPreferences {
   id: string;
   primary_career_goal: string;
   secondary_career_goal: string;
+  active_domain_slug?: string;
   dsa_language: string;
   ai_language: string;
   backend_framework: string;

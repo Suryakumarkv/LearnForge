@@ -122,7 +122,7 @@ async def test_all_engineering_domain_roadmaps(client: httpx.AsyncClient):
     assert dom_res.status_code == 200
     domains = dom_res.json()
     slugs = {d["domain_slug"] for d in domains}
-    assert len(domains) == 10
+    assert len(domains) == 12
     assert {
         "ai-engineering",
         "backend-engineering",
@@ -134,6 +134,8 @@ async def test_all_engineering_domain_roadmaps(client: httpx.AsyncClient):
         "cybersecurity",
         "dsa-interview-prep",
         "qa-sdet",
+        "embedded-systems",
+        "behavioral-interviews",
     }.issubset(slugs)
 
     be_res = await client.get("/api/roadmaps?domain=backend-engineering", headers=headers)
@@ -142,3 +144,22 @@ async def test_all_engineering_domain_roadmaps(client: httpx.AsyncClient):
     assert be["domain_slug"] == "backend-engineering"
     assert be["total_topics"] >= 8
     assert len(be["phases"]) >= 3
+
+    # Resource filtering by domain
+    be_resources = (
+        await client.get("/api/resources?domain=backend-engineering", headers=headers)
+    ).json()
+    assert len(be_resources) >= 4
+    assert all(r["domain_slug"] == "backend-engineering" for r in be_resources)
+
+    # Guest instant access creates a full 12-domain workspace
+    guest_res = await client.post("/api/auth/guest")
+    assert guest_res.status_code == 201
+    guest_token = guest_res.json()["access_token"]
+    guest_domains = (
+        await client.get(
+            "/api/roadmaps/domains",
+            headers={"Authorization": f"Bearer {guest_token}"},
+        )
+    ).json()
+    assert len(guest_domains) == 12

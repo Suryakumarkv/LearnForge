@@ -49,6 +49,11 @@ class UserPreferences(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         default="AI Engineer / Generative AI Engineer",
         nullable=False,
     )
+    active_domain_slug: Mapped[str] = mapped_column(
+        String(80),
+        default="ai-engineering",
+        nullable=False,
+    )
     secondary_career_goal: Mapped[str] = mapped_column(
         String(120),
         default="SDE / Backend Developer",

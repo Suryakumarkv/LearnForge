@@ -29,6 +29,12 @@ def login(payload: UserLoginRequest, db: Session = Depends(get_db)) -> TokenResp
     return AuthService(db).login(payload)
 
 
+@router.post("/guest", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def guest_access(db: Session = Depends(get_db)) -> TokenResponse:
+    """Create an instant isolated guest workspace so anyone can access all domains immediately."""
+    return AuthService(db).create_guest_session()
+
+
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)) -> UserResponse:
     """Return the currently authenticated user profile and preferences."""
