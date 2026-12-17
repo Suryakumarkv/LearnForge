@@ -6,6 +6,7 @@ import { ExternalLink, Clock, CheckSquare, Square, Save, PlayCircle, BookOpen } 
 import { AppShell } from "@/components/layout/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DomainIcon } from "@/components/ui/domain-icon";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api";
@@ -111,21 +112,24 @@ export default function AIEngineeringPage() {
       subtitle="Study any engineering domain: subtopics, interview assignments, YouTube & course links, and notes"
       actions={
         domains.length > 0 ? (
-          <select
-            value={selectedDomain}
-            onChange={(e) => {
-              setSelectedDomain(e.target.value);
-              setSelectedPhaseNum(1);
-              setSelectedTopicId(null);
-            }}
-            className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-primary)]"
-          >
-            {domains.map((d) => (
-              <option key={d.id} value={d.domain_slug}>
-                {d.title.replace(" Roadmap", "")} ({d.completed_topics}/{d.total_topics})
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            <DomainIcon slug={selectedDomain} size="sm" />
+            <select
+              value={selectedDomain}
+              onChange={(e) => {
+                setSelectedDomain(e.target.value);
+                setSelectedPhaseNum(1);
+                setSelectedTopicId(null);
+              }}
+              className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-primary)]"
+            >
+              {domains.map((d) => (
+                <option key={d.id} value={d.domain_slug}>
+                  {d.title.replace(" Roadmap", "")} ({d.completed_topics}/{d.total_topics})
+                </option>
+              ))}
+            </select>
+          </div>
         ) : null
       }
     >

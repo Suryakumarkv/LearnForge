@@ -18,6 +18,7 @@ import {
 import { AppShell } from "@/components/layout/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DomainIcon } from "@/components/ui/domain-icon";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api";
@@ -95,16 +96,21 @@ export default function RoadmapPage() {
                     : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]"
                 }`}
               >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                    {dom.title.replace(" Roadmap", "")}
-                  </span>
-                  <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
-                    {dom.duration_months}m
-                  </span>
-                </div>
-                <div className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">
-                  {dom.target_role}
+                <div className="flex items-start gap-2.5">
+                  <DomainIcon slug={dom.domain_slug} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                        {dom.title.replace(" Roadmap", "")}
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                        {dom.duration_months}m
+                      </span>
+                    </div>
+                    <div className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">
+                      {dom.target_role}
+                    </div>
+                  </div>
                 </div>
                 <div className="mt-2 flex items-center gap-2">
                   <div className="flex-1">
@@ -135,15 +141,18 @@ export default function RoadmapPage() {
         <div className="space-y-4">
           <Card>
             <CardContent className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold">{roadmap.title}</span>
-                  <Badge variant="accent">{roadmap.duration_months} Months</Badge>
-                  <Badge>{roadmap.target_role}</Badge>
+              <div className="flex items-start gap-3">
+                <DomainIcon slug={roadmap.domain_slug} size="md" className="mt-0.5" />
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold">{roadmap.title}</span>
+                    <Badge variant="accent">{roadmap.duration_months} Months</Badge>
+                    <Badge>{roadmap.target_role}</Badge>
+                  </div>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {roadmap.completed_topics} of {roadmap.total_topics} topics completed across {roadmap.phases.length} phases
+                  </p>
                 </div>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {roadmap.completed_topics} of {roadmap.total_topics} topics completed across {roadmap.phases.length} phases
-                </p>
               </div>
               <div className="w-full sm:w-64 space-y-1.5">
                 <div className="flex justify-between text-xs font-mono">

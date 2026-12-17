@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiFetch, ApiError, type TokenResponse } from "@/lib/api";
 import { useUIStore } from "@/stores/ui-store";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -51,17 +52,10 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] px-4">
       <div className="w-full max-w-sm space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--accent-primary)] font-mono text-xs font-bold text-white">
-            LF
-          </div>
-          <div>
-            <h1 className="text-base font-semibold tracking-tight">LearnForge</h1>
-            <p className="text-xs text-[var(--text-muted)]">
-              AI Engineering &amp; Java DSA Command Center
-            </p>
-          </div>
-        </div>
+        <BrandLogo
+          size={36}
+          subtitle="All-Domains Engineering & Interview OS"
+        />
 
         <Card>
           <CardHeader>

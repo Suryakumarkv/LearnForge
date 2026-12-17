@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import { apiFetch, type AuthUser } from "@/lib/api";
 import type { NotificationItem, StudySession } from "@/lib/types";
 import { useUIStore } from "@/stores/ui-store";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 
 export const NAV_GROUPS = [
@@ -212,20 +213,8 @@ export function AppShell({
         )}
       >
         <div className="flex h-13 items-center justify-between border-b border-[var(--border-subtle)] px-3">
-          <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-white shadow-xs">
-              <Flame className="h-4 w-4" />
-            </div>
-            {!sidebarCollapsed && (
-              <div className="flex flex-col leading-tight">
-                <span className="text-[13px] font-semibold tracking-tight">
-                  LearnForge
-                </span>
-                <span className="text-[10px] text-[var(--text-muted)]">
-                  Study &amp; Interview OS
-                </span>
-              </div>
-            )}
+          <Link href="/" className="min-w-0 overflow-hidden">
+            <BrandLogo size={28} showText={!sidebarCollapsed} />
           </Link>
           <button
             onClick={toggleSidebar}
@@ -333,7 +322,7 @@ export function AppShell({
               className="relative z-10 flex w-64 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]"
             >
               <div className="flex h-13 items-center justify-between border-b border-[var(--border-subtle)] px-3">
-                <span className="text-sm font-semibold">LearnForge</span>
+                <BrandLogo size={26} />
                 <button
                   onClick={() => setMobileNavOpen(false)}
                   className="p-1 text-[var(--text-muted)]"
