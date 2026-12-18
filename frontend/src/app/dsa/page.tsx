@@ -131,9 +131,9 @@ export default function DSAPage() {
         </Button>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-6">
         {stats && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               label="Unified Canonical"
               value={`${stats.solved_problems} / ${stats.total_problems}`}
@@ -149,7 +149,7 @@ export default function DSAPage() {
                 subtext={`${s.percentage}% independent sheet completion`}
               />
             ))}
-            <Card className="p-4">
+            <Card className="p-5">
               <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Difficulty Split
               </div>
@@ -195,9 +195,8 @@ export default function DSAPage() {
           {(activeTab === "explorer" ||
             activeTab === "striver" ||
             activeTab === "neetcode") && (
-            <div className="mt-4 space-y-3">
-              <Card>
-                <CardContent className="flex flex-wrap items-center gap-2 p-3">
+            <div className="mt-5 space-y-4">
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
                   <div className="relative flex-1 min-w-[200px]">
                     <Search className="absolute left-2.5 top-2 h-4 w-4 text-[var(--text-muted)]" />
                     <Input
@@ -271,8 +270,7 @@ export default function DSAPage() {
                       Reset
                     </Button>
                   )}
-                </CardContent>
-              </Card>
+                </div>
 
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">

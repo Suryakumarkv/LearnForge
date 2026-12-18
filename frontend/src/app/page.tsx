@@ -186,9 +186,9 @@ export default function OverviewPage() {
       title="Home"
       subtitle={`${user?.preferences?.daily_study_minutes || 180}m daily plan · ${user?.preferences?.timezone || "Asia/Kolkata"}`}
     >
-      <div className="space-y-6">
+      <div className="space-y-7">
         {/* Conversational Hero Banner */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 md:p-6">
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 md:p-7">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
@@ -291,14 +291,14 @@ export default function OverviewPage() {
         </section>
 
         {/* Asymmetric 2-Column Workspace: Agenda (7) + Momentum & Today's Queue (5) */}
-        <div className="grid gap-5 lg:grid-cols-12">
+        <div className="grid gap-6 lg:grid-cols-12">
           {/* Left: Today's Actionable Queue */}
           <Card className="lg:col-span-7">
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle>Today&apos;s Study Queue</CardTitle>
                 <CardDescription>
-                  Check off sessions as you complete them — nothing is auto-completed
+                  Complete and check off sessions at your pace
                 </CardDescription>
               </div>
               <Link
@@ -312,7 +312,7 @@ export default function OverviewPage() {
               {(todayPlan?.tasks || []).slice(0, 6).map((task) => (
                 <div
                   key={task.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--bg-hover)]/40 transition-colors"
+                  className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-[var(--bg-hover)]/40 transition-colors"
                 >
                   <button
                     onClick={() =>
@@ -354,7 +354,7 @@ export default function OverviewPage() {
           </Card>
 
           {/* Right: Recommended Topic + 2 DSA Problems */}
-          <div className="space-y-4 lg:col-span-5">
+          <div className="space-y-5 lg:col-span-5">
             <Card>
               <CardHeader>
                 <CardTitle>Focus Topic</CardTitle>

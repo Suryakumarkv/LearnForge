@@ -145,7 +145,7 @@ function WorkbenchContent() {
           Loading domain curriculum...
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {/* Phase selector pills */}
           <div className="flex flex-wrap gap-1.5">
             {roadmap.phases.map((p) => (
@@ -156,51 +156,54 @@ function WorkbenchContent() {
                   const first = p.modules[0]?.topics[0];
                   if (first) setSelectedTopicId(first.id);
                 }}
-                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
                   activePhase?.phase_number === p.phase_number
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--text-primary)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                    ? "border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--text-primary)]"
+                    : "border-transparent bg-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                Phase {p.phase_number} ({p.completed_topics}/{p.total_topics})
+                Phase {p.phase_number} · {p.completed_topics}/{p.total_topics}
               </button>
             ))}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-12">
+          <div className="grid gap-6 lg:grid-cols-12">
             {/* Topic list */}
-            <Card className="lg:col-span-4 max-h-[72vh] overflow-y-auto">
+            <Card className="lg:col-span-4 max-h-[74vh] overflow-y-auto">
               <CardHeader>
                 <CardTitle>{activePhase?.title}</CardTitle>
-                <CardDescription>{phaseTopics.length} topics</CardDescription>
+                <CardDescription>{phaseTopics.length} topics in phase</CardDescription>
               </CardHeader>
-              <CardContent className="p-2 space-y-1">
+              <CardContent className="p-2.5 space-y-1">
                 {phaseTopics.map((topic) => (
                   <button
                     key={topic.id}
                     onClick={() => setSelectedTopicId(topic.id)}
-                    className={`w-full rounded-md px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                    className={`w-full rounded-xl px-3 py-2.5 text-left text-xs transition-all cursor-pointer ${
                       activeTopic?.id === topic.id
-                        ? "bg-[var(--bg-elevated)] border border-[var(--border-strong)]"
-                        : "hover:bg-[var(--bg-hover)] border border-transparent"
+                        ? "bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                        : "hover:bg-[var(--bg-hover)]/50 text-[var(--text-secondary)]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium truncate">{topic.title}</span>
-                      <Badge
-                        variant={
-                          topic.status === "Completed"
-                            ? "success"
-                            : topic.status === "In Progress"
-                            ? "accent"
-                            : "default"
-                        }
-                      >
-                        {topic.status}
-                      </Badge>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            topic.status === "Completed"
+                              ? "bg-emerald-400"
+                              : topic.status === "In Progress"
+                              ? "bg-[var(--accent-primary)]"
+                              : "bg-[var(--text-muted)]/40"
+                          }`}
+                        />
+                        <span className="font-medium truncate">{topic.title}</span>
+                      </div>
+                      <span className="shrink-0 text-[10px] text-[var(--text-muted)]">
+                        {formatMinutes(topic.actual_minutes_spent)}
+                      </span>
                     </div>
-                    <div className="mt-1 text-[11px] text-[var(--text-muted)]">
-                      {topic.difficulty} · {formatMinutes(topic.actual_minutes_spent)} logged
+                    <div className="mt-1 pl-4 text-[11px] text-[var(--text-muted)]">
+                      {topic.difficulty} · {topic.status}
                     </div>
                   </button>
                 ))}
@@ -208,7 +211,7 @@ function WorkbenchContent() {
             </Card>
 
             {/* Topic workbench */}
-            <div className="lg:col-span-8 space-y-4">
+            <div className="lg:col-span-8 space-y-5">
               {activeTopic ? (
                 <>
                   <Card>
@@ -228,7 +231,7 @@ function WorkbenchContent() {
                               body: { status: e.target.value as TopicStatus },
                             })
                           }
-                          className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs"
+                          className="h-8 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium cursor-pointer"
                         >
                           <option value="Not Started">Not Started</option>
                           <option value="In Progress">In Progress</option>
@@ -238,28 +241,25 @@ function WorkbenchContent() {
                         </select>
                       </div>
                     </CardHeader>
-                    <CardContent className="space-y-4 text-xs">
-                      <div className="grid gap-3 sm:grid-cols-3">
-                        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
-                          <div className="text-[11px] text-[var(--text-muted)]">Difficulty</div>
-                          <div className="mt-0.5 font-medium">{activeTopic.difficulty}</div>
-                        </div>
-                        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
-                          <div className="text-[11px] text-[var(--text-muted)]">Estimated / Spent</div>
-                          <div className="mt-0.5 font-mono font-medium">
-                            {formatMinutes(activeTopic.estimated_minutes)} /{" "}
-                            {formatMinutes(activeTopic.actual_minutes_spent)}
-                          </div>
-                        </div>
-                        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
-                          <div className="text-[11px] text-[var(--text-muted)]">Revision Status</div>
-                          <div className="mt-0.5 font-medium">{activeTopic.revision_status}</div>
-                        </div>
+                    <CardContent className="space-y-6 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[var(--border-subtle)] pb-4 text-[var(--text-secondary)]">
+                        <span>
+                          Level: <strong className="font-medium text-[var(--text-primary)]">{activeTopic.difficulty}</strong>
+                        </span>
+                        <span>
+                          Time:{" "}
+                          <strong className="font-mono font-medium text-[var(--text-primary)]">
+                            {formatMinutes(activeTopic.actual_minutes_spent)} / {formatMinutes(activeTopic.estimated_minutes)}
+                          </strong>
+                        </span>
+                        <span>
+                          Revision: <strong className="font-medium text-[var(--text-primary)]">{activeTopic.revision_status}</strong>
+                        </span>
                       </div>
 
                       {activeTopic.prerequisites.length > 0 && (
                         <div>
-                          <div className="mb-1.5 font-medium text-[var(--text-secondary)]">
+                          <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
                             Prerequisites
                           </div>
                           <div className="flex flex-wrap gap-1.5">
@@ -271,10 +271,10 @@ function WorkbenchContent() {
                       )}
 
                       <div>
-                        <div className="mb-1.5 font-medium text-[var(--text-secondary)]">
+                        <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
                           Subtopics Checklist
                         </div>
-                        <div className="space-y-1.5">
+                        <div className="divide-y divide-[var(--border-subtle)]">
                           {activeTopic.subtopics.map((sub) => (
                             <button
                               key={sub.id}
@@ -284,7 +284,7 @@ function WorkbenchContent() {
                                   is_completed: !sub.is_completed,
                                 })
                               }
-                              className="flex w-full items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
+                              className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]/50 cursor-pointer"
                             >
                               {sub.is_completed ? (
                                 <CheckSquare className="h-4 w-4 text-emerald-400 shrink-0" />
@@ -295,7 +295,7 @@ function WorkbenchContent() {
                                 className={
                                   sub.is_completed
                                     ? "line-through text-[var(--text-muted)]"
-                                    : ""
+                                    : "text-[var(--text-primary)]"
                                 }
                               >
                                 {sub.title}
@@ -307,10 +307,10 @@ function WorkbenchContent() {
 
                       {activeTopic.practice_tasks.length > 0 && (
                         <div>
-                          <div className="mb-1.5 font-medium text-[var(--text-secondary)]">
+                          <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
                             Practice Assignment
                           </div>
-                          <ul className="list-disc pl-5 space-y-1 text-[var(--text-secondary)]">
+                          <ul className="list-disc pl-5 space-y-1.5 text-[var(--text-secondary)]">
                             {activeTopic.practice_tasks.map((task) => (
                               <li key={task}>{task}</li>
                             ))}
@@ -319,17 +319,17 @@ function WorkbenchContent() {
                       )}
 
                       {/* Course & YouTube Resources alongside Topic */}
-                      <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-2">
-                        <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                          <BookOpen className="h-3.5 w-3.5 text-indigo-400" />
-                          <span>Course, Documentation &amp; YouTube Resources</span>
+                      <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+                        <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                          <BookOpen className="h-3.5 w-3.5" />
+                          <span>Courses, Docs &amp; Videos</span>
                         </div>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-2">
                           <a
                             href={`https://www.youtube.com/results?search_query=${encodeURIComponent(activeTopic.title + " " + roadmap.domain_slug.replaceAll("-", " ") + " tutorial")}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/20"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/25 bg-rose-500/8 px-3 py-1 text-[11px] text-rose-300 transition-colors hover:bg-rose-500/15"
                           >
                             <PlayCircle className="h-3 w-3" />
                             YouTube: {activeTopic.title}
@@ -341,21 +341,21 @@ function WorkbenchContent() {
                               href={res.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                             >
                               {res.platform === "YouTube" && (
                                 <PlayCircle className="h-3 w-3 text-rose-400" />
                               )}
                               <span>{res.title}</span>
                               <span className="text-[10px] text-[var(--text-muted)]">({res.platform})</span>
-                              <ExternalLink className="h-2.5 w-2.5" />
+                              <ExternalLink className="h-2.5 w-2.5 opacity-60" />
                             </a>
                           ))}
                         </div>
                       </div>
 
                       {/* Log Study Minutes */}
-                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                      <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-[var(--border-subtle)]">
                         <Clock className="h-4 w-4 text-[var(--text-muted)]" />
                         <span className="text-[var(--text-secondary)]">Log study time (minutes):</span>
                         <Input
@@ -398,7 +398,7 @@ function WorkbenchContent() {
                     </CardHeader>
                     <CardContent className="space-y-3">
                       <Textarea
-                        rows={5}
+                        rows={4}
                         placeholder="Summarize key concepts, code snippets, and takeaways..."
                         value={notesDraft}
                         onChange={(e) =>
@@ -422,34 +422,6 @@ function WorkbenchContent() {
                       </Button>
                     </CardContent>
                   </Card>
-
-                  {/* Phase Resources */}
-                  {phaseResources.length > 0 && (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>Recommended Phase {activePhase?.phase_number} Resources</CardTitle>
-                      </CardHeader>
-                      <CardContent className="divide-y divide-[var(--border-subtle)] p-0">
-                        {phaseResources.map((res) => (
-                          <a
-                            key={res.id}
-                            href={res.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex items-center justify-between px-4 py-2.5 text-xs hover:bg-[var(--bg-hover)]"
-                          >
-                            <div>
-                              <div className="font-medium">{res.title}</div>
-                              <div className="text-[11px] text-[var(--text-muted)]">
-                                {res.platform} · {res.resource_type}
-                              </div>
-                            </div>
-                            <ExternalLink className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                          </a>
-                        ))}
-                      </CardContent>
-                    </Card>
-                  )}
                 </>
               ) : null}
             </div>

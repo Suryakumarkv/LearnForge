@@ -17,21 +17,12 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { DomainIcon } from "@/components/ui/domain-icon";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api";
 import { formatMinutes } from "@/lib/utils";
 import type { DomainRoadmapSummary, LearningResource, Roadmap, TopicStatus } from "@/lib/types";
-
-const STATUS_BADGE: Record<TopicStatus, "default" | "accent" | "success" | "warning" | "danger"> = {
-  "Not Started": "default",
-  "In Progress": "accent",
-  Completed: "success",
-  "Needs Revision": "warning",
-  Blocked: "danger",
-};
 
 export default function RoadmapPage() {
   const queryClient = useQueryClient();
@@ -85,9 +76,9 @@ export default function RoadmapPage() {
         </div>
       }
     >
-      {/* Domain Switcher */}
+      {/* Compact Domain Pill Switcher */}
       {domains.length > 0 && (
-        <div className="mb-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-2">
           {domains.map((dom) => {
             const active = dom.domain_slug === selectedDomain;
             return (
@@ -97,36 +88,19 @@ export default function RoadmapPage() {
                   setSelectedDomain(dom.domain_slug);
                   setExpandedPhase(1);
                 }}
-                className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-all cursor-pointer ${
                   active
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]"
+                    ? "border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--text-primary)] font-medium"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                <div className="flex items-start gap-2.5">
-                  <DomainIcon slug={dom.domain_slug} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                        {dom.title.replace(" Roadmap", "")}
-                      </span>
-                      <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
-                        {dom.duration_months}m
-                      </span>
-                    </div>
-                    <div className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">
-                      {dom.target_role}
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-2 flex items-center gap-2">
-                  <div className="flex-1">
-                    <Progress value={dom.progress_percentage} />
-                  </div>
-                  <span className="font-mono text-[10px] text-[var(--text-secondary)]">
-                    {dom.completed_topics}/{dom.total_topics}
-                  </span>
-                </div>
+                <DomainIcon slug={dom.domain_slug} size="sm" className="h-5 w-5 rounded-full border-0 bg-transparent" />
+                <span className="whitespace-nowrap">
+                  {dom.title.replace(" Roadmap", "").replace(" Mastery", "")}
+                </span>
+                <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                  {dom.completed_topics}/{dom.total_topics}
+                </span>
               </button>
             );
           })}
@@ -145,23 +119,24 @@ export default function RoadmapPage() {
       )}
 
       {roadmap && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <Card>
-            <CardContent className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
+            <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3.5">
                 <DomainIcon slug={roadmap.domain_slug} size="md" className="mt-0.5" />
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold">{roadmap.title}</span>
-                    <Badge variant="accent">{roadmap.duration_months} Months</Badge>
-                    <Badge>{roadmap.target_role}</Badge>
+                    <span className="text-base font-semibold tracking-tight">{roadmap.title}</span>
+                    <span className="text-xs text-[var(--text-muted)]">
+                      · {roadmap.duration_months} months · {roadmap.target_role}
+                    </span>
                   </div>
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     {roadmap.completed_topics} of {roadmap.total_topics} topics completed across {roadmap.phases.length} phases
                   </p>
                 </div>
               </div>
-              <div className="w-full sm:w-64 space-y-1.5">
+              <div className="w-full sm:w-56 space-y-1.5">
                 <div className="flex justify-between text-xs font-mono">
                   <span className="text-[var(--text-muted)]">Completion</span>
                   <span>{roadmap.progress_percentage}%</span>
@@ -177,10 +152,10 @@ export default function RoadmapPage() {
                 <button
                   key={status}
                   onClick={() => setStatusFilter(status)}
-                  className={`rounded-md border px-2.5 py-1 text-xs transition-colors cursor-pointer ${
+                  className={`rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer ${
                     statusFilter === status
-                      ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--text-primary)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      ? "border-[var(--accent-primary)]/60 bg-[var(--accent-soft)] text-[var(--text-primary)] font-medium"
+                      : "border-transparent bg-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   {status === "ALL" ? "All Topics" : status}
@@ -189,7 +164,7 @@ export default function RoadmapPage() {
             )}
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-4">
             {roadmap.phases.map((phase) => {
               const isOpen = expandedPhase === phase.phase_number;
               return (
@@ -232,12 +207,12 @@ export default function RoadmapPage() {
                   </CardHeader>
 
                   {isOpen && (
-                    <CardContent className="space-y-4">
-                      <div className="flex items-start gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs">
+                    <CardContent className="space-y-5">
+                      <div className="flex items-start gap-2.5 rounded-xl bg-[var(--bg-elevated)]/70 px-3.5 py-2.5 text-xs">
                         <FolderGit2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
                         <div>
                           <span className="font-medium text-[var(--text-primary)]">
-                            Phase Capstone Project:{" "}
+                            Capstone:{" "}
                           </span>
                           <span className="text-[var(--text-secondary)]">
                             {phase.project_assignment}
@@ -246,10 +221,10 @@ export default function RoadmapPage() {
                       </div>
 
                       {/* Course & YouTube Resources for Phase */}
-                      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-2.5 text-[11px]">
-                        <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)] mr-1">
-                          <BookOpen className="h-3.5 w-3.5 text-indigo-400" />
-                          Courses &amp; YouTube:
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="inline-flex items-center gap-1 font-medium text-[var(--text-muted)] mr-1">
+                          <BookOpen className="h-3.5 w-3.5" />
+                          Resources:
                         </span>
                         {resources
                           .filter((r) => r.phase_id === phase.id)
@@ -259,13 +234,13 @@ export default function RoadmapPage() {
                               href={r.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 px-2.5 py-1 text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                             >
                               {r.platform === "YouTube" && (
                                 <PlayCircle className="h-3 w-3 text-rose-400" />
                               )}
                               <span>{r.title}</span>
-                              <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                              <ExternalLink className="h-2.5 w-2.5 opacity-60" />
                             </a>
                           ))}
                       </div>
@@ -276,21 +251,21 @@ export default function RoadmapPage() {
                         );
                         if (visibleTopics.length === 0) return null;
                         return (
-                          <div key={mod.id} className="space-y-2">
-                            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1">
-                              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                          <div key={mod.id} className="space-y-1.5">
+                            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
+                              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                                 {mod.title}
                               </h4>
-                              <span className="text-[11px] text-[var(--text-muted)]">
+                              <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                                 {visibleTopics.length} topics
                               </span>
                             </div>
 
-                            <div className="divide-y divide-[var(--border-subtle)] rounded-md border border-[var(--border-subtle)]">
+                            <div className="divide-y divide-[var(--border-subtle)]">
                               {visibleTopics.map((topic) => (
                                 <div
                                   key={topic.id}
-                                  className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between hover:bg-[var(--bg-hover)]/30"
+                                  className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between rounded-lg px-2 hover:bg-[var(--bg-hover)]/35 transition-colors"
                                 >
                                   <div className="flex items-start gap-2.5 min-w-0">
                                     <button
@@ -345,9 +320,6 @@ export default function RoadmapPage() {
                                   </div>
 
                                   <div className="flex items-center gap-2 pl-6 sm:pl-0 shrink-0">
-                                    <Badge variant={STATUS_BADGE[topic.status]}>
-                                      {topic.status}
-                                    </Badge>
                                     <select
                                       value={topic.status}
                                       onChange={(e) =>
@@ -356,7 +328,13 @@ export default function RoadmapPage() {
                                           status: e.target.value as TopicStatus,
                                         })
                                       }
-                                      className="h-7 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-[11px] text-[var(--text-primary)]"
+                                      className={`h-7 rounded-full border px-2.5 text-[11px] font-medium cursor-pointer transition-colors ${
+                                        topic.status === "Completed"
+                                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                                          : topic.status === "In Progress"
+                                          ? "border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                                          : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+                                      }`}
                                     >
                                       <option value="Not Started">Not Started</option>
                                       <option value="In Progress">In Progress</option>

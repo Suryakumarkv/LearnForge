@@ -20,7 +20,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--border-strong)]",
+        "rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 transition-colors duration-200 hover:border-[var(--border-strong)]",
         className
       )}
     >
@@ -30,16 +30,16 @@ export function StatCard({
         </span>
         {icon && <span className="text-[var(--text-muted)]">{icon}</span>}
       </div>
-      <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
+      <div className="mt-2.5 font-mono text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
         {value}
       </div>
       {typeof progress === "number" && (
-        <div className="mt-2.5">
+        <div className="mt-3">
           <Progress value={progress} />
         </div>
       )}
       {subtext && (
-        <div className="mt-2 text-[11px] text-[var(--text-secondary)]">
+        <div className="mt-2.5 text-[11px] text-[var(--text-secondary)]">
           {subtext}
         </div>
       )}
