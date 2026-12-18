@@ -48,6 +48,16 @@ def mark_all_notifications_read(
     return {"marked_read": count}
 
 
+@router.delete("")
+def clear_all_notifications(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Clear all notifications for the current user."""
+    count = NotificationService(db).clear_all(current_user.id)
+    return {"cleared": count}
+
+
 @router.patch("/{notification_id}/read", response_model=NotificationResponse)
 def mark_notification_read(
     notification_id: uuid.UUID,

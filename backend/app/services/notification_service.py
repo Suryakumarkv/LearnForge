@@ -6,9 +6,10 @@ from typing import List
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.core.redis_client import cache
 from app.models.base import utcnow
 from app.models.notification import Notification, ReminderRule
 from app.models.revision import RevisionSchedule
@@ -95,6 +96,22 @@ class NotificationService:
             n.is_read = True
         self.db.commit()
         return len(rows)
+
+    def clear_all(self, user_id: uuid.UUID) -> int:
+        prefs = self.db.scalar(
+            select(UserPreferences).where(UserPreferences.user_id == user_id)
+        )
+        tz_name = prefs.timezone if prefs else "Asia/Kolkata"
+        try:
+            today_str = datetime.now(ZoneInfo(tz_name)).date().isoformat()
+        except Exception:
+            today_str = datetime.now().date().isoformat()
+        cache.set_json(f"rev_notif_dismissed:{user_id}:{today_str}", True, ttl_seconds=86400)
+        res = self.db.execute(
+            delete(Notification).where(Notification.user_id == user_id)
+        )
+        self.db.commit()
+        return int(res.rowcount or 0)
 
     def snooze(
         self, user_id: uuid.UUID, notification_id: uuid.UUID, minutes: int = 30
@@ -238,7 +255,7 @@ class NotificationService:
                 )
             )
         )
-        if due_revs:
+        if due_revs and not cache.get_json(f"rev_notif_dismissed:{user_id}:{today_str}"):
             existing_rev_notif = self.db.scalar(
                 select(Notification).where(
                     Notification.user_id == user_id,

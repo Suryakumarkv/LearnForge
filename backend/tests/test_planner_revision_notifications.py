@@ -137,3 +137,19 @@ async def test_spaced_repetition_and_reminders(client: httpx.AsyncClient):
     eval_res = await client.post("/api/notifications/evaluate-reminders", headers=headers)
     assert eval_res.status_code == 200
     assert len(eval_res.json()) >= 1
+
+    # Mark all read
+    read_all = await client.post("/api/notifications/read-all", headers=headers)
+    assert read_all.status_code == 200
+    assert read_all.json()["marked_read"] >= 1
+    after_read = (await client.get("/api/notifications", headers=headers)).json()
+    assert all(n["is_read"] for n in after_read)
+
+    # Clear all notifications (and verify revision alert doesn't resurrect on re-eval same day)
+    cleared = await client.delete("/api/notifications", headers=headers)
+    assert cleared.status_code == 200
+    assert cleared.json()["cleared"] >= 1
+    assert (await client.get("/api/notifications", headers=headers)).json() == []
+    reeval = await client.post("/api/notifications/evaluate-reminders", headers=headers)
+    assert reeval.status_code == 200
+    assert reeval.json() == []

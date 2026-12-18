@@ -139,6 +139,16 @@ export function AppShell({
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
   });
 
+  const markAllReadMutation = useMutation({
+    mutationFn: () => apiFetch("/api/notifications/read-all", { method: "POST" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+
+  const clearAllMutation = useMutation({
+    mutationFn: () => apiFetch("/api/notifications", { method: "DELETE" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+
   useEffect(() => {
     if (!hydrated || !token) return;
     apiFetch<NotificationItem[]>("/api/notifications/evaluate-reminders", {
@@ -432,13 +442,35 @@ export function AppShell({
                 <div className="absolute right-0 top-10 z-50 w-80 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl">
                   <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2">
                     <span className="text-xs font-semibold">Reminders &amp; Alerts</span>
-                    <Link
-                      href="/settings"
-                      onClick={() => setNotifOpen(false)}
-                      className="text-[11px] text-[var(--accent-primary)] hover:underline"
-                    >
-                      Configure
-                    </Link>
+                    <div className="flex items-center gap-2.5 text-[11px]">
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => markAllReadMutation.mutate()}
+                          disabled={markAllReadMutation.isPending}
+                          className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer disabled:opacity-50"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                      {notifications.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => clearAllMutation.mutate()}
+                          disabled={clearAllMutation.isPending}
+                          className="text-rose-400 hover:underline cursor-pointer disabled:opacity-50"
+                        >
+                          Clear all
+                        </button>
+                      )}
+                      <Link
+                        href="/settings"
+                        onClick={() => setNotifOpen(false)}
+                        className="text-[var(--accent-primary)] hover:underline"
+                      >
+                        Configure
+                      </Link>
+                    </div>
                   </div>
                   <div className="max-h-72 divide-y divide-[var(--border-subtle)] overflow-y-auto">
                     {notifications.length === 0 ? (
