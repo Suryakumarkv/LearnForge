@@ -38,7 +38,8 @@ services:
     container_name: learnforge-backend
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-learnforge}:${POSTGRES_PASSWORD:-learnforge}@postgres:5432/${POSTGRES_DB:-learnforge}
       REDIS_URL: redis://redis:6379/0
@@ -64,7 +65,8 @@ services:
     container_name: learnforge-celery-worker
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-learnforge}:${POSTGRES_PASSWORD:-learnforge}@postgres:5432/${POSTGRES_DB:-learnforge}
       REDIS_URL: redis://redis:6379/0
@@ -84,7 +86,8 @@ services:
     container_name: learnforge-celery-beat
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-learnforge}:${POSTGRES_PASSWORD:-learnforge}@postgres:5432/${POSTGRES_DB:-learnforge}
       REDIS_URL: redis://redis:6379/0
