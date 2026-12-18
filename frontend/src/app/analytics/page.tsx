@@ -22,7 +22,7 @@ import type { AnalyticsData } from "@/lib/types";
 export default function AnalyticsPage() {
   const [rangeDays, setRangeDays] = useState(90);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["analytics", rangeDays],
     queryFn: () => apiFetch<AnalyticsData>(`/api/analytics?days=${rangeDays}`),
   });
@@ -49,7 +49,11 @@ export default function AnalyticsPage() {
         </div>
       }
     >
-      {isLoading || !data ? (
+      {isError ? (
+        <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-400">
+          {error instanceof Error ? error.message : "Failed to load analytics data."}
+        </div>
+      ) : isLoading || !data ? (
         <div className="py-12 text-center text-xs text-[var(--text-muted)]">
           Computing analytics from database records...
         </div>

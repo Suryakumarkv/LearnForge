@@ -1,4 +1,4 @@
-"""LearnForge FastAPI application entrypoint."""
+"""LearnForge FastAPI application entrypoint with readiness probes and security middleware."""
 
 from contextlib import asynccontextmanager
 import uuid
@@ -14,6 +14,7 @@ from app.api.routers import (
     dashboard,
     dsa,
     github,
+    internal,
     notifications,
     phases,
     projects,
@@ -25,8 +26,10 @@ from app.api.routers import (
     topics,
 )
 from app.core.config import get_settings
-from app.core.database import Base, engine
+from app.core.database import Base, check_database_connection, engine
 from app.core.logging import get_logger, setup_logging
+from app.core.rate_limit import check_rate_limit
+from app.core.redis_client import cache
 import app.models  # noqa: F401
 
 settings = get_settings()
@@ -36,10 +39,16 @@ logger = get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize database metadata on startup in development if needed."""
-    logger.info("Starting LearnForge API")
-    Base.metadata.create_all(bind=engine)
+    """Validate production config, initialize non-production schema, and handle clean shutdown."""
+    logger.info("Starting LearnForge API (environment=%s)", settings.environment)
+    warnings = settings.validate_production_config()
+    for warning in warnings:
+        logger.warning("Production config warning: %s", warning)
+
+    if not settings.is_production or settings.normalized_database_url.startswith("sqlite"):
+        Base.metadata.create_all(bind=engine)
     yield
+    engine.dispose()
     logger.info("Shutting down LearnForge API")
 
 
@@ -48,22 +57,43 @@ app = FastAPI(
     description="Personal AI Engineering + Java DSA Learning Management Platform",
     version="1.0.0",
     lifespan=lifespan,
+    docs_url="/docs" if not settings.is_production or settings.debug else None,
+    redoc_url="/redoc" if not settings.is_production or settings.debug else None,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.backend_cors_origins,
+    allow_origins=settings.effective_cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-Cron-Secret"],
 )
 
 
 @app.middleware("http")
-async def add_request_id_and_log(request: Request, call_next):
+async def security_and_rate_limit_middleware(request: Request, call_next):
     request_id = str(uuid.uuid4())
+
+    allowed, limit = check_rate_limit(request)
+    if not allowed:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Rate limit exceeded. Please wait before retrying."},
+            headers={
+                "Retry-After": "60",
+                "X-RateLimit-Limit": str(limit),
+                "X-Request-ID": request_id,
+            },
+        )
+
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if settings.is_production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 
@@ -76,9 +106,31 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     )
 
 
+@app.get("/health", tags=["Health"])
+def liveness_check():
+    """Application liveness check for container and Render health monitors."""
+    return {"status": "ok", "app": settings.app_name, "environment": settings.environment}
+
+
+@app.get("/ready", tags=["Health"])
+def readiness_check():
+    """Dependency readiness check verifying database connectivity and cache state."""
+    db_ok, db_latency_ms = check_database_connection()
+    redis_ok, redis_state = cache.ping()
+
+    payload = {
+        "status": "ready" if db_ok else "unavailable",
+        "database": {"status": "ok" if db_ok else "error", "latency_ms": db_latency_ms},
+        "redis": {"status": redis_state, "connected": redis_ok},
+    }
+    if not db_ok:
+        return JSONResponse(status_code=503, content=payload)
+    return payload
+
+
 @app.get("/api/health", tags=["Health"])
 def health_check():
-    """Health check endpoint."""
+    """Backwards-compatible API health check endpoint."""
     return {"status": "ok", "app": settings.app_name, "environment": settings.environment}
 
 
@@ -97,3 +149,4 @@ app.include_router(projects.router)
 app.include_router(dashboard.router)
 app.include_router(analytics.router)
 app.include_router(settings_router.router)
+app.include_router(internal.router)

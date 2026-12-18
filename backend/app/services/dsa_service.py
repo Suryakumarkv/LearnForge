@@ -27,6 +27,7 @@ from app.schemas.dsa import (
 )
 from app.seeds.dsa_data import DSA_TOPICS
 from app.seeds.dsa_importer import import_dsa_records, seed_dsa_problems
+from app.services.time_utils import get_user_local_date
 
 SOLVED_STATUSES = {"Solved", "Re-solved", "Mastered"}
 
@@ -315,17 +316,34 @@ class DSAService:
         difficulty: Optional[str] = None,
         unsolved_only: bool = True,
     ) -> DSAProblemResponse:
-        candidates = self.list_problems(user_id, topic=topic, difficulty=difficulty)
+        self._ensure_seeded(user_id)
+        stmt = (
+            select(DSAProblem)
+            .where(DSAProblem.user_id == user_id)
+            .options(selectinload(DSAProblem.source_mappings))
+        )
+        if topic:
+            stmt = stmt.where(DSAProblem.topic == topic)
+        if difficulty:
+            stmt = stmt.where(DSAProblem.difficulty == difficulty)
+        candidates = list(self.db.scalars(stmt))
         if unsolved_only:
             unsolved = [p for p in candidates if p.status not in SOLVED_STATUSES]
             if unsolved:
                 candidates = unsolved
         if not candidates:
             raise HTTPException(status_code=404, detail="No matching DSA problems found.")
-        return random.choice(candidates)
+        return DSAProblemResponse.model_validate(random.choice(candidates))
 
     def generate_mock_interview(self, user_id: uuid.UUID) -> MockInterviewResponse:
-        all_problems = self.list_problems(user_id)
+        self._ensure_seeded(user_id)
+        all_problems = list(
+            self.db.scalars(
+                select(DSAProblem)
+                .where(DSAProblem.user_id == user_id)
+                .options(selectinload(DSAProblem.source_mappings))
+            )
+        )
         if not all_problems:
             raise HTTPException(status_code=404, detail="No DSA problems available.")
 
@@ -340,7 +358,7 @@ class DSAService:
             filtered = [p for p in pool if p.topic not in used_topics] or pool
             if filtered:
                 pick = random.choice(filtered)
-                selected.append(pick)
+                selected.append(DSAProblemResponse.model_validate(pick))
                 used_topics.add(pick.topic)
 
         return MockInterviewResponse(
@@ -378,7 +396,7 @@ class DSAService:
                     title=problem.title,
                     stage_index=0,
                     interval_days=1,
-                    due_date=date.today() + timedelta(days=1),
+                    due_date=get_user_local_date(self.db, user_id) + timedelta(days=1),
                     status="Upcoming",
                 )
             )

@@ -2,7 +2,13 @@
 
 Personal AI Engineering + Java DSA Learning Management Platform.
 
-> **Developer Reference:** See [docs/REFERENCE.md](docs/REFERENCE.md) for the complete architecture map, database schema, API reference, seeders, and step-by-step modification playbooks.
+> **Documentation:**
+> - Developer Architecture & Change Playbooks: [docs/REFERENCE.md](docs/REFERENCE.md)
+> - Production Audit Report: [docs/DEPLOYMENT_AUDIT.md](docs/DEPLOYMENT_AUDIT.md)
+> - Production Architecture: [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md)
+> - Deployment Guide (Vercel + Render + Neon + Upstash): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+> - Backup & Recovery: [docs/DATABASE_BACKUP_RECOVERY.md](docs/DATABASE_BACKUP_RECOVERY.md)
+> - Rollback Runbook: [docs/ROLLBACK.md](docs/ROLLBACK.md)
 
 ## Architecture
 

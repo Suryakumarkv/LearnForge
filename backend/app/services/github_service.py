@@ -4,18 +4,24 @@ import hashlib
 import hmac
 import uuid
 from collections import defaultdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 
 import httpx
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
-from app.core.security import create_access_token, decode_access_token
+from app.core.security import (
+    create_access_token,
+    decode_access_token,
+    decrypt_secret,
+    encrypt_secret,
+)
 from app.models.base import utcnow
 from app.models.github import GitHubAccount, GitHubCommit, GitHubEvent, GitHubRepository
 from app.schemas.github import (
@@ -31,6 +37,7 @@ from app.schemas.github import (
     HeatmapCell,
     WeeklyCommitPoint,
 )
+from app.services.time_utils import get_user_local_date
 
 logger = get_logger(__name__)
 
@@ -121,6 +128,7 @@ class GitHubService:
             user_res.raise_for_status()
             gh_user = user_res.json()
 
+        encrypted_token = encrypt_secret(access_token)
         account = self.db.scalar(
             select(GitHubAccount).where(GitHubAccount.user_id == user_id)
         )
@@ -131,7 +139,7 @@ class GitHubService:
                 username=gh_user["login"],
                 avatar_url=gh_user.get("avatar_url") or "",
                 profile_url=gh_user.get("html_url") or "",
-                access_token_encrypted=access_token,
+                access_token_encrypted=encrypted_token,
                 scopes=token_data.get("scope", "read:user repo"),
                 last_synced_at=utcnow(),
             )
@@ -141,7 +149,7 @@ class GitHubService:
             account.username = gh_user["login"]
             account.avatar_url = gh_user.get("avatar_url") or ""
             account.profile_url = gh_user.get("html_url") or ""
-            account.access_token_encrypted = access_token
+            account.access_token_encrypted = encrypted_token
             account.scopes = token_data.get("scope", "read:user repo")
             account.last_synced_at = utcnow()
 
@@ -165,9 +173,10 @@ class GitHubService:
         if account is None:
             raise HTTPException(status_code=404, detail="No GitHub account connected.")
 
-        if account.access_token_encrypted:
+        raw_token = decrypt_secret(account.access_token_encrypted)
+        if raw_token:
             gh_headers = {
-                "Authorization": f"Bearer {account.access_token_encrypted}",
+                "Authorization": f"Bearer {raw_token}",
                 "Accept": "application/vnd.github+json",
             }
             with httpx.Client(timeout=15.0) as client:
@@ -175,6 +184,20 @@ class GitHubService:
                     "https://api.github.com/user/repos?sort=pushed&per_page=50",
                     headers=gh_headers,
                 )
+                if repos_res.status_code == 401:
+                    account.access_token_encrypted = ""
+                    self.db.commit()
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail="GitHub authorization expired or revoked. Please reconnect GitHub.",
+                    )
+                if repos_res.status_code in {403, 429} and repos_res.headers.get("X-RateLimit-Remaining") == "0":
+                    reset_at = repos_res.headers.get("X-RateLimit-Reset", "soon")
+                    logger.warning("GitHub API rate limit reached; reset=%s", reset_at)
+                    raise HTTPException(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        detail="GitHub API rate limit reached. Sync will retry automatically later.",
+                    )
                 if repos_res.status_code == 200:
                     self._upsert_repos(user_id, account.id, repos_res.json())
 
@@ -182,7 +205,9 @@ class GitHubService:
                     f"https://api.github.com/users/{account.username}/events?per_page=50",
                     headers=gh_headers,
                 )
-                if events_res.status_code == 200:
+                if events_res.status_code in {403, 429} and events_res.headers.get("X-RateLimit-Remaining") == "0":
+                    logger.warning("GitHub events rate limit reached for user_id=%s", user_id)
+                elif events_res.status_code == 200:
                     self._ingest_events_api(user_id, events_res.json())
 
             account.last_synced_at = utcnow()
@@ -297,10 +322,19 @@ class GitHubService:
                 existing_shas.add(sha)
 
     def handle_webhook(
-        self, signature_header: Optional[str], raw_body: bytes, payload: Dict[str, Any]
+        self,
+        signature_header: Optional[str],
+        raw_body: bytes,
+        payload: Dict[str, Any],
+        delivery_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Verify GitHub HMAC-SHA256 webhook signature (when secret configured) and record push."""
+        """Verify GitHub HMAC-SHA256 webhook signature, deduplicate retries, and record push."""
         secret = self.settings.github_webhook_secret
+        if self.settings.is_production and not secret:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Webhook secret is not configured.",
+            )
         if secret:
             if not signature_header or not signature_header.startswith("sha256="):
                 raise HTTPException(status_code=401, detail="Missing webhook signature.")
@@ -320,19 +354,33 @@ class GitHubService:
         if account is None:
             return {"status": "ignored", "reason": "Unknown GitHub account"}
 
+        ext_id = f"wh-{delivery_id or payload.get('after', uuid.uuid4().hex)}"
+        existing_event = self.db.scalar(
+            select(GitHubEvent.id).where(
+                GitHubEvent.user_id == account.user_id,
+                GitHubEvent.external_event_id == ext_id,
+            )
+        )
+        if existing_event is not None:
+            return {"status": "duplicate", "delivery_id": ext_id}
+
         repo_name = payload.get("repository", {}).get("full_name", "")
         commits = payload.get("commits", [])
         now = utcnow()
         ev = GitHubEvent(
             user_id=account.user_id,
-            external_event_id=f"wh-{payload.get('after', uuid.uuid4().hex)}",
+            external_event_id=ext_id,
             event_type="PushEvent",
             repo_full_name=repo_name,
             commit_count=max(1, len(commits)),
             occurred_at=now,
         )
         self.db.add(ev)
-        self.db.flush()
+        try:
+            self.db.flush()
+        except IntegrityError:
+            self.db.rollback()
+            return {"status": "duplicate", "delivery_id": ext_id}
 
         for c in commits:
             sha = c.get("id") or uuid.uuid4().hex
@@ -354,7 +402,7 @@ class GitHubService:
                     )
                 )
         self.db.commit()
-        return {"status": "recorded", "commits": len(commits)}
+        return {"status": "recorded", "commits": len(commits), "delivery_id": ext_id}
 
     def list_repositories(self, user_id: uuid.UUID) -> List[GitHubRepositoryResponse]:
         rows = list(
@@ -469,7 +517,7 @@ class GitHubService:
             )
         )
 
-        today = date.today()
+        today = get_user_local_date(self.db, user_id)
         daily_counts: Dict[date, int] = defaultdict(int)
         for c in commits:
             dt = c.committed_at

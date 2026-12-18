@@ -3,7 +3,6 @@
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
-from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -29,6 +28,7 @@ from app.schemas.planner import (
     StudySessionStopRequest,
 )
 from app.seeds.seed_runner import seed_user_workspace
+from app.services.time_utils import get_user_local_date
 
 DEFAULT_CHECKLIST = [
     "Watched the lesson",
@@ -49,14 +49,7 @@ class PlannerService:
         self.db = db
 
     def _user_today(self, user_id: uuid.UUID) -> date:
-        prefs = self.db.scalar(
-            select(UserPreferences).where(UserPreferences.user_id == user_id)
-        )
-        tz_name = prefs.timezone if prefs else "Asia/Kolkata"
-        try:
-            return datetime.now(ZoneInfo(tz_name)).date()
-        except Exception:
-            return date.today()
+        return get_user_local_date(self.db, user_id)
 
     def _active_domain(self, user_id: uuid.UUID) -> str:
         prefs = self.db.scalar(
@@ -86,7 +79,13 @@ class PlannerService:
     def _generate_daily_plan(
         self, user_id: uuid.UUID, plan_date: date, active_domain: str = "ai-engineering"
     ) -> DailyPlan:
-        seed_user_workspace(self.db, user_id)
+        if (
+            self.db.scalar(
+                select(Roadmap.id).where(Roadmap.user_id == user_id).limit(1)
+            )
+            is None
+        ):
+            seed_user_workspace(self.db, user_id)
         prefs = self.db.scalar(
             select(UserPreferences).where(UserPreferences.user_id == user_id)
         )

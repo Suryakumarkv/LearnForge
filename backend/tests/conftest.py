@@ -58,7 +58,16 @@ async def client(db_session: Session) -> AsyncGenerator[httpx.AsyncClient, None]
             pass
 
     app.dependency_overrides[get_db] = override_get_db
+    from app.core.config import get_settings
+    from app.core.redis_client import cache
+
+    settings = get_settings()
+    prev_rl = settings.rate_limit_enabled
+    settings.rate_limit_enabled = False
+    cache._counters.clear()
+
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
+    settings.rate_limit_enabled = prev_rl
     app.dependency_overrides.clear()

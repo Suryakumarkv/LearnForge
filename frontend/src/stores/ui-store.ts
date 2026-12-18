@@ -8,6 +8,7 @@ interface UIState {
   sidebarCollapsed: boolean;
   mobileNavOpen: boolean;
   token: string | null;
+  refreshToken: string | null;
   user: AuthUser | null;
   hydrated: boolean;
   setTheme: (theme: "dark" | "light") => void;
@@ -15,7 +16,7 @@ interface UIState {
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebar: () => void;
   setMobileNavOpen: (open: boolean) => void;
-  setAuth: (token: string, user: AuthUser) => void;
+  setAuth: (token: string, user: AuthUser, refreshToken?: string | null) => void;
   setUser: (user: AuthUser | null) => void;
   logout: () => void;
   hydrate: () => void;
@@ -26,6 +27,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   sidebarCollapsed: false,
   mobileNavOpen: false,
   token: null,
+  refreshToken: null,
   user: null,
   hydrated: false,
 
@@ -49,11 +51,14 @@ export const useUIStore = create<UIState>((set, get) => ({
 
   setMobileNavOpen: (mobileNavOpen) => set({ mobileNavOpen }),
 
-  setAuth: (token, user) => {
+  setAuth: (token, user, refreshToken = null) => {
     if (typeof window !== "undefined") {
       localStorage.setItem("learnforge_token", token);
+      if (refreshToken) {
+        localStorage.setItem("learnforge_refresh_token", refreshToken);
+      }
     }
-    set({ token, user });
+    set({ token, user, refreshToken });
   },
 
   setUser: (user) => set({ user }),
@@ -61,8 +66,9 @@ export const useUIStore = create<UIState>((set, get) => ({
   logout: () => {
     if (typeof window !== "undefined") {
       localStorage.removeItem("learnforge_token");
+      localStorage.removeItem("learnforge_refresh_token");
     }
-    set({ token: null, user: null });
+    set({ token: null, refreshToken: null, user: null });
   },
 
   hydrate: () => {
@@ -71,10 +77,12 @@ export const useUIStore = create<UIState>((set, get) => ({
       (localStorage.getItem("learnforge_theme") as "dark" | "light" | null) ||
       "dark";
     const savedToken = localStorage.getItem("learnforge_token");
+    const savedRefresh = localStorage.getItem("learnforge_refresh_token");
     document.documentElement.classList.toggle("dark", savedTheme === "dark");
     set({
       theme: savedTheme,
       token: savedToken,
+      refreshToken: savedRefresh,
       hydrated: true,
     });
   },

@@ -33,7 +33,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, ApiError } from "@/lib/api";
 import type { GitHubActivity, GitHubRepository } from "@/lib/types";
 
 export default function GitHubActivityPage() {
@@ -42,7 +42,7 @@ export default function GitHubActivityPage() {
   const [repoName, setRepoName] = useState("");
   const [commitMsg, setCommitMsg] = useState("");
 
-  const { data: activity, isLoading } = useQuery({
+  const { data: activity, isLoading, isError, error } = useQuery({
     queryKey: ["github", "activity"],
     queryFn: () => apiFetch<GitHubActivity>("/api/github/activity?days=90"),
   });
@@ -154,6 +154,13 @@ export default function GitHubActivityPage() {
                 <Button type="submit" className="w-full" disabled={recordMutation.isPending}>
                   Save Commit Record
                 </Button>
+                {recordMutation.isError && (
+                  <p className="text-[11px] text-rose-400">
+                    {recordMutation.error instanceof ApiError
+                      ? recordMutation.error.detail
+                      : "Failed to record commit activity."}
+                  </p>
+                )}
               </form>
             </DialogContent>
           </Dialog>
@@ -171,12 +178,23 @@ export default function GitHubActivityPage() {
         </div>
       }
     >
-      {isLoading || !activity ? (
+      {isError ? (
+        <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-400">
+          {error instanceof ApiError ? error.detail : "Failed to load GitHub activity."}
+        </div>
+      ) : isLoading || !activity ? (
         <div className="py-12 text-center text-xs text-[var(--text-muted)]">
           Loading GitHub activity...
         </div>
       ) : (
         <div className="space-y-4">
+          {syncMutation.isError && (
+            <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+              {syncMutation.error instanceof ApiError
+                ? syncMutation.error.detail
+                : "GitHub sync failed. Please check credentials or reconnect."}
+            </div>
+          )}
           {/* Connection Status Banner */}
           <Card>
             <CardContent className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">

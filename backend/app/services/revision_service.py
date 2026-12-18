@@ -1,7 +1,7 @@
 """Spaced repetition revision service (Day 1, Day 3, Day 7, Day 14, Day 30)."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Optional
 
 from fastapi import HTTPException
@@ -17,6 +17,7 @@ from app.schemas.planner import (
     RevisionItemResponse,
     RevisionReviewRequest,
 )
+from app.services.time_utils import get_user_local_date
 
 SPACED_INTERVALS = [1, 3, 7, 14, 30]
 
@@ -30,7 +31,7 @@ class RevisionService:
     def get_revision_center(
         self, user_id: uuid.UUID, item_type: Optional[str] = None
     ) -> RevisionCenterResponse:
-        today = date.today()
+        today = get_user_local_date(self.db, user_id)
         stmt = select(RevisionSchedule).where(RevisionSchedule.user_id == user_id)
         if item_type:
             stmt = stmt.where(RevisionSchedule.item_type == item_type)
@@ -93,7 +94,7 @@ class RevisionService:
         if item is None:
             raise HTTPException(status_code=404, detail="Revision schedule not found.")
 
-        today = date.today()
+        today = get_user_local_date(self.db, user_id)
         now = utcnow()
         item.last_reviewed_at = now
         item.last_rating = payload.rating

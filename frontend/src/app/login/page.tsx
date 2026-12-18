@@ -40,7 +40,7 @@ export default function LoginPage() {
         method: "POST",
         body: JSON.stringify(values),
       });
-      setAuth(res.access_token, res.user);
+      setAuth(res.access_token, res.user, res.refresh_token);
       router.push(res.user.onboarding_completed ? "/" : "/onboarding");
     } catch (err) {
       setServerError(
@@ -116,7 +116,7 @@ export default function LoginPage() {
                     const res = await apiFetch<TokenResponse>("/api/auth/guest", {
                       method: "POST",
                     });
-                    setAuth(res.access_token, res.user);
+                    setAuth(res.access_token, res.user, res.refresh_token);
                     router.push("/roadmap");
                   } catch {
                     setServerError("Unable to start guest session.");

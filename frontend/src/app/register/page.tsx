@@ -41,7 +41,7 @@ export default function RegisterPage() {
         method: "POST",
         body: JSON.stringify(values),
       });
-      setAuth(res.access_token, res.user);
+      setAuth(res.access_token, res.user, res.refresh_token);
       router.push("/onboarding");
     } catch (err) {
       setServerError(

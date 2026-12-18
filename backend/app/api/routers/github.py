@@ -41,7 +41,7 @@ def complete_github_oauth(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> GitHubAccountResponse:
-    """Exchange GitHub OAuth code server-side and persist connection."""
+    """Exchange GitHub OAuth code server-side and persist encrypted token connection."""
     return GitHubService(db).handle_oauth_callback(
         current_user.id, payload.code, payload.state
     )
@@ -120,9 +120,12 @@ def link_commit(
 async def receive_github_webhook(
     request: Request,
     x_hub_signature_256: Optional[str] = Header(default=None),
+    x_github_delivery: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
 ):
-    """Receive GitHub push webhook events securely."""
+    """Receive GitHub push webhook events securely with duplicate delivery protection."""
     raw = await request.body()
     payload = json.loads(raw.decode("utf-8"))
-    return GitHubService(db).handle_webhook(x_hub_signature_256, raw, payload)
+    return GitHubService(db).handle_webhook(
+        x_hub_signature_256, raw, payload, delivery_id=x_github_delivery
+    )

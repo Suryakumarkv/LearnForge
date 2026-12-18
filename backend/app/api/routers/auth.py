@@ -7,6 +7,7 @@ from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.auth import (
+    RefreshTokenRequest,
     TokenResponse,
     UserLoginRequest,
     UserRegisterRequest,
@@ -25,8 +26,16 @@ def register(payload: UserRegisterRequest, db: Session = Depends(get_db)) -> Tok
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: UserLoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
-    """Authenticate with email and password to receive a JWT access token."""
+    """Authenticate with email and password to receive JWT access and refresh tokens."""
     return AuthService(db).login(payload)
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_tokens(
+    payload: RefreshTokenRequest, db: Session = Depends(get_db)
+) -> TokenResponse:
+    """Exchange a valid refresh token for a fresh access/refresh token pair."""
+    return AuthService(db).refresh(payload.refresh_token)
 
 
 @router.post("/guest", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)

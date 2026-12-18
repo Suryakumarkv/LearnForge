@@ -1,7 +1,7 @@
 """Seed definitions for all supplied Learning Resources across AI Engineering and Java DSA."""
 
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 from urllib.parse import urlparse
 
 KNOWN_VALID_HOSTS = {

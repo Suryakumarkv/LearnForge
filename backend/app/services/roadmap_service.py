@@ -1,11 +1,11 @@
 """Service layer for Roadmap, Phases, Topics, Subtopics, and Learning Resources."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import List, Optional
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.base import utcnow
@@ -24,8 +24,10 @@ from app.schemas.roadmap import (
     TopicResponse,
     TopicUpdateRequest,
 )
+from app.seeds.multi_domain_roadmaps import DOMAIN_ROADMAPS
 from app.seeds.resources_data import validate_resource_url
 from app.seeds.seed_runner import seed_roadmap_and_resources
+from app.services.time_utils import get_user_local_date
 
 
 class RoadmapService:
@@ -34,8 +36,15 @@ class RoadmapService:
     def __init__(self, db: Session) -> None:
         self.db = db
 
+    def _ensure_seeded(self, user_id: uuid.UUID) -> None:
+        existing_count = self.db.scalar(
+            select(func.count(Roadmap.id)).where(Roadmap.user_id == user_id)
+        )
+        if not existing_count or existing_count < (1 + len(DOMAIN_ROADMAPS)):
+            seed_roadmap_and_resources(self.db, user_id)
+
     def list_domain_roadmaps(self, user_id: uuid.UUID) -> List[DomainRoadmapSummary]:
-        seed_roadmap_and_resources(self.db, user_id)
+        self._ensure_seeded(user_id)
         roadmaps = list(
             self.db.scalars(
                 select(Roadmap)
@@ -79,7 +88,7 @@ class RoadmapService:
     def get_active_roadmap(
         self, user_id: uuid.UUID, domain_slug: str = "ai-engineering"
     ) -> RoadmapResponse:
-        seed_roadmap_and_resources(self.db, user_id)
+        self._ensure_seeded(user_id)
         roadmap = self.db.scalar(
             select(Roadmap)
             .where(Roadmap.user_id == user_id, Roadmap.domain_slug == domain_slug)
@@ -226,7 +235,7 @@ class RoadmapService:
         bookmarked: Optional[bool] = None,
         search: Optional[str] = None,
     ) -> List[ResourceResponse]:
-        seed_roadmap_and_resources(self.db, user_id)
+        self._ensure_seeded(user_id)
         # Map phase_id -> (domain_slug, domain_title)
         phase_domain_map: dict[uuid.UUID, tuple[str, str]] = {}
         for ph, rm in self.db.execute(
@@ -358,7 +367,7 @@ class RoadmapService:
                     title=topic.title,
                     stage_index=0,
                     interval_days=1,
-                    due_date=date.today() + timedelta(days=1),
+                    due_date=get_user_local_date(self.db, user_id) + timedelta(days=1),
                     status="Upcoming",
                 )
             )

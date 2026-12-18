@@ -5,19 +5,40 @@ import uuid
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.config import get_settings
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
+)
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
-from app.schemas.auth import TokenResponse, UserLoginRequest, UserRegisterRequest, UserResponse
+from app.schemas.auth import (
+    TokenResponse,
+    UserLoginRequest,
+    UserRegisterRequest,
+    UserResponse,
+)
 from app.seeds.seed_runner import seed_user_workspace
 
 
 class AuthService:
-    """Handles user registration, login, and token issuance."""
+    """Handles user registration, login, refresh tokens, and token issuance."""
 
     def __init__(self, db: Session) -> None:
         self.db = db
         self.repo = UserRepository(db)
+
+    def _issue_tokens(self, user: User) -> TokenResponse:
+        access = create_access_token(subject=str(user.id))
+        refresh = create_refresh_token(subject=str(user.id))
+        return TokenResponse(
+            access_token=access,
+            refresh_token=refresh,
+            user=UserResponse.model_validate(user),
+        )
 
     def register(self, payload: UserRegisterRequest) -> TokenResponse:
         existing = self.repo.get_by_email(payload.email)
@@ -31,12 +52,9 @@ class AuthService:
             full_name=payload.full_name,
             hashed_password=hash_password(payload.password),
         )
-        seed_user_workspace(self.db, user.id)
-        token = create_access_token(subject=str(user.id))
-        return TokenResponse(
-            access_token=token,
-            user=UserResponse.model_validate(user),
-        )
+        if get_settings().auto_seed_on_user_init:
+            seed_user_workspace(self.db, user.id)
+        return self._issue_tokens(user)
 
     def login(self, payload: UserLoginRequest) -> TokenResponse:
         user = self.repo.get_by_email(payload.email)
@@ -50,11 +68,30 @@ class AuthService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Account is inactive.",
             )
-        token = create_access_token(subject=str(user.id))
-        return TokenResponse(
-            access_token=token,
-            user=UserResponse.model_validate(user),
-        )
+        return self._issue_tokens(user)
+
+    def refresh(self, refresh_token: str) -> TokenResponse:
+        payload = decode_access_token(refresh_token, expected_type="refresh")
+        if payload is None or "sub" not in payload:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired refresh token.",
+            )
+        try:
+            user_id = uuid.UUID(str(payload["sub"]))
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid token subject.",
+            ) from exc
+
+        user = self.repo.get_by_id(user_id)
+        if user is None or not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User not found or inactive.",
+            )
+        return self._issue_tokens(user)
 
     def create_guest_session(self) -> TokenResponse:
         """Create an isolated guest workspace pre-seeded with all 12 engineering domains."""
@@ -66,11 +103,7 @@ class AuthService:
             onboarding_completed=True,
         )
         seed_user_workspace(self.db, user.id)
-        token = create_access_token(subject=str(user.id))
-        return TokenResponse(
-            access_token=token,
-            user=UserResponse.model_validate(user),
-        )
+        return self._issue_tokens(user)
 
     @staticmethod
     def to_user_response(user: User) -> UserResponse:

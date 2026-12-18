@@ -1,5 +1,9 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const configuredUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+
+export const API_BASE_URL = (
+  configuredUrl ||
+  (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "")
+).replace(/\/$/, "");
 
 export class ApiError extends Error {
   status: number;
@@ -17,10 +21,50 @@ function getStoredToken(): string | null {
   return localStorage.getItem("learnforge_token");
 }
 
+function getStoredRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("learnforge_refresh_token");
+}
+
+async function tryRefreshSession(): Promise<string | null> {
+  if (typeof window === "undefined" || !API_BASE_URL) return null;
+  const refreshToken = getStoredRefreshToken();
+  if (!refreshToken) return null;
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!res.ok) {
+      localStorage.removeItem("learnforge_token");
+      localStorage.removeItem("learnforge_refresh_token");
+      return null;
+    }
+    const data = (await res.json()) as TokenResponse;
+    localStorage.setItem("learnforge_token", data.access_token);
+    if (data.refresh_token) {
+      localStorage.setItem("learnforge_refresh_token", data.refresh_token);
+    }
+    return data.access_token;
+  } catch {
+    return null;
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  _retried = false
 ): Promise<T> {
+  if (!API_BASE_URL) {
+    throw new ApiError(
+      500,
+      "NEXT_PUBLIC_API_URL is not configured for this environment."
+    );
+  }
+
   const token = getStoredToken();
   const headers = new Headers(options.headers || {});
   if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
@@ -34,6 +78,19 @@ export async function apiFetch<T>(
     ...options,
     headers,
   });
+
+  if (
+    res.status === 401 &&
+    !_retried &&
+    !path.startsWith("/api/auth/login") &&
+    !path.startsWith("/api/auth/register") &&
+    !path.startsWith("/api/auth/refresh")
+  ) {
+    const nextToken = await tryRefreshSession();
+    if (nextToken) {
+      return apiFetch<T>(path, options, true);
+    }
+  }
 
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
@@ -101,6 +158,7 @@ export interface AuthUser {
 
 export interface TokenResponse {
   access_token: string;
+  refresh_token?: string | null;
   token_type: string;
   user: AuthUser;
 }

@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Set
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.dsa import DSAAttempt, DSAProblem
 from app.models.github import GitHubCommit, GitHubEvent
@@ -25,6 +25,7 @@ from app.schemas.projects_analytics import (
     WeeklyHourPoint,
 )
 from app.seeds.seed_runner import seed_user_workspace
+from app.services.time_utils import get_user_local_date
 
 SOLVED_STATUSES = {"Solved", "Re-solved", "Mastered"}
 
@@ -35,8 +36,15 @@ class AnalyticsService:
     def __init__(self, db: Session) -> None:
         self.db = db
 
+    def _ensure_seeded(self, user_id: uuid.UUID) -> None:
+        has_roadmap = self.db.scalar(
+            select(Roadmap.id).where(Roadmap.user_id == user_id).limit(1)
+        )
+        if has_roadmap is None:
+            seed_user_workspace(self.db, user_id)
+
     def get_dashboard_stats(self, user_id: uuid.UUID) -> DashboardStatsResponse:
-        seed_user_workspace(self.db, user_id)
+        self._ensure_seeded(user_id)
 
         # AI Roadmap progress
         topics = list(
@@ -91,7 +99,7 @@ class AnalyticsService:
         commits = list(
             self.db.scalars(select(GitHubCommit).where(GitHubCommit.user_id == user_id))
         )
-        today = date.today()
+        today = get_user_local_date(self.db, user_id)
         pushed_today = any(c.committed_at.date() == today for c in commits)
 
         streak = self._compute_streak(user_id, today)
@@ -112,7 +120,7 @@ class AnalyticsService:
 
     def get_analytics(self, user_id: uuid.UUID, range_days: int = 90) -> AnalyticsResponse:
         dash = self.get_dashboard_stats(user_id)
-        today = date.today()
+        today = get_user_local_date(self.db, user_id)
         cutoff = today - timedelta(days=range_days - 1)
         cutoff_dt = datetime.combine(cutoff, datetime.min.time(), tzinfo=timezone.utc)
 
@@ -291,13 +299,12 @@ class AnalyticsService:
                 self.db.scalars(
                     select(RoadmapPhase)
                     .where(RoadmapPhase.roadmap_id == roadmap.id)
+                    .options(selectinload(RoadmapPhase.topics))
                     .order_by(RoadmapPhase.phase_number.asc())
                 )
             )
             for ph in phases:
-                ph_topics = list(
-                    self.db.scalars(select(Topic).where(Topic.phase_id == ph.id))
-                )
+                ph_topics = ph.topics
                 ph_done = sum(1 for t in ph_topics if t.status == "Completed")
                 ph_total = len(ph_topics)
                 roadmap_completion.append(
