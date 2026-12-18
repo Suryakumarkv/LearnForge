@@ -10,7 +10,11 @@ from app.models.resource import LearningResource
 from app.models.roadmap import Module, Roadmap, RoadmapPhase, Subtopic, Topic
 from app.seeds.dsa_importer import seed_dsa_problems
 from app.seeds.multi_domain_roadmaps import DOMAIN_ROADMAPS
-from app.seeds.resources_data import SEED_RESOURCES, validate_resource_url
+from app.seeds.resources_data import (
+    SEED_RESOURCES,
+    UPGRADED_RESOURCE_URLS,
+    validate_resource_url,
+)
 from app.seeds.roadmap_data import ROADMAP_PHASES
 
 
@@ -119,11 +123,20 @@ def seed_roadmap_and_resources(db: Session, user_id: uuid.UUID) -> Roadmap:
         phases_def=ROADMAP_PHASES,
     )
 
-    existing_urls = set(
+    existing_resources = list(
         db.scalars(
-            select(LearningResource.url).where(LearningResource.user_id == user_id)
+            select(LearningResource).where(LearningResource.user_id == user_id)
         )
     )
+    existing_urls = set()
+    for res in existing_resources:
+        upgrade = UPGRADED_RESOURCE_URLS.get(res.url)
+        if upgrade:
+            res.url = upgrade["url"]
+            res.title = upgrade["title"]
+            res.notes = upgrade["notes"]
+            res.url_verified, res.verification_note = validate_resource_url(res.url)
+        existing_urls.add(res.url)
 
     # AI Engineering & DSA resources
     for res_def in SEED_RESOURCES:

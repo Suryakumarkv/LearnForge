@@ -163,3 +163,40 @@ async def test_all_engineering_domain_roadmaps(client: httpx.AsyncClient):
         )
     ).json()
     assert len(guest_domains) == 12
+
+
+@pytest.mark.asyncio
+async def test_resources_have_exact_playlists_and_upgrade_legacy_urls(
+    client: httpx.AsyncClient, db_session
+):
+    import uuid
+    from sqlalchemy import select
+    from app.models.resource import LearningResource
+
+    token = await _register_and_token(client, "ytcheck@learnforge.dev")
+    headers = {"Authorization": f"Bearer {token}"}
+    items = (await client.get("/api/resources", headers=headers)).json()
+    assert len(items) >= 35
+
+    yt_items = [i for i in items if i["platform"] == "YouTube"]
+    assert len(yt_items) >= 15
+    for yt in yt_items:
+        assert "youtube.com/@" not in yt["url"], f"Found channel URL instead of playlist/video: {yt['url']}"
+        assert ("/playlist?list=" in yt["url"]) or ("/watch?v=" in yt["url"])
+        assert len(yt["notes"].strip()) >= 25
+
+    # Simulate an existing user row with a legacy @channel URL + bookmark and verify non-destructive upgrade
+    sample_id = yt_items[0]["id"]
+    row = db_session.scalar(
+        select(LearningResource).where(LearningResource.id == uuid.UUID(sample_id))
+    )
+    row.url = "https://www.youtube.com/@JeffSu"
+    row.is_bookmarked = True
+    db_session.commit()
+
+    # Reading /api/resources triggers auto-upgrade while preserving bookmark
+    after_items = (await client.get("/api/resources", headers=headers)).json()
+    upgraded = next(i for i in after_items if i["id"] == sample_id)
+    assert "youtube.com/@" not in upgraded["url"]
+    assert upgraded["is_bookmarked"] is True
+    assert "STAR" in upgraded["notes"] or "Videos" in upgraded["notes"]

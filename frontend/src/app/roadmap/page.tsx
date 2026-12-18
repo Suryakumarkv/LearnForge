@@ -234,6 +234,7 @@ export default function RoadmapPage() {
                               href={r.url}
                               target="_blank"
                               rel="noreferrer"
+                              title={r.notes || r.title}
                               className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 px-2.5 py-1 text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                             >
                               {r.platform === "YouTube" && (

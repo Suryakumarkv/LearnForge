@@ -287,7 +287,10 @@ function ResourcesContent() {
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
                   {res.notes && (
-                    <p className="text-[var(--text-secondary)]">{res.notes}</p>
+                    <div className="rounded-xl bg-[var(--bg-elevated)]/70 px-3 py-2.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                      <span className="font-semibold text-[var(--text-primary)]">What &amp; how much to learn: </span>
+                      {res.notes}
+                    </div>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <select

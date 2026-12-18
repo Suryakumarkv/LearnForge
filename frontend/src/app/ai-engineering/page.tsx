@@ -341,6 +341,7 @@ function WorkbenchContent() {
                               href={res.url}
                               target="_blank"
                               rel="noreferrer"
+                              title={res.notes || res.title}
                               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                             >
                               {res.platform === "YouTube" && (
@@ -352,6 +353,23 @@ function WorkbenchContent() {
                             </a>
                           ))}
                         </div>
+                        {phaseResources.some((r) => Boolean(r.notes)) && (
+                          <div className="space-y-1.5 pt-2">
+                            {phaseResources
+                              .filter((r) => Boolean(r.notes))
+                              .map((res) => (
+                                <div
+                                  key={`${res.id}-scope`}
+                                  className="rounded-lg bg-[var(--bg-elevated)]/45 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]"
+                                >
+                                  <span className="font-medium text-[var(--text-primary)]">
+                                    {res.title}:
+                                  </span>{" "}
+                                  {res.notes}
+                                </div>
+                              ))}
+                          </div>
+                        )}
                       </div>
 
                       {/* Log Study Minutes */}

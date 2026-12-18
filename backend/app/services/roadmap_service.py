@@ -40,7 +40,15 @@ class RoadmapService:
         existing_count = self.db.scalar(
             select(func.count(Roadmap.id)).where(Roadmap.user_id == user_id)
         )
-        if not existing_count or existing_count < (1 + len(DOMAIN_ROADMAPS)):
+        has_legacy_channel = self.db.scalar(
+            select(LearningResource.id)
+            .where(
+                LearningResource.user_id == user_id,
+                LearningResource.url.like("%youtube.com/@%"),
+            )
+            .limit(1)
+        )
+        if not existing_count or existing_count < (1 + len(DOMAIN_ROADMAPS)) or has_legacy_channel is not None:
             seed_roadmap_and_resources(self.db, user_id)
 
     def list_domain_roadmaps(self, user_id: uuid.UUID) -> List[DomainRoadmapSummary]:

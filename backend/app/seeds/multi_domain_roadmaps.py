@@ -29,7 +29,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "project_assignment": "Build a thread-safe, rate-limited URL shortener & analytics API service.",
                 "resources": [
                     ("Spring Boot Official Guides", "https://spring.io/guides", "Documentation", "Documentation", "Official Spring Boot REST, Security, and Data JPA guides."),
-                    ("Amigoscode — Java & Spring Boot", "https://www.youtube.com/@amigoscode", "YouTube", "YouTube playlist", "Production Java, Spring Boot, and microservices walkthroughs."),
+                    ("Amigoscode — Spring Boot Full Course (Video)", "https://www.youtube.com/watch?v=Cw0J6jYJtzw", "YouTube", "YouTube video", "Watch Controllers, Spring Data JPA, Postgres setup, Validation & Exception Handling (first ~2.5 hours); skip frontend client wiring."),
                     ("FastAPI Official Tutorial", "https://fastapi.tiangolo.com/tutorial/", "FastAPI Docs", "Documentation", "Modern async Python backend API design."),
                 ],
                 "modules": [
@@ -52,7 +52,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "project_assignment": "Build an order-processing microservice with PostgreSQL outbox, Redis cache, and Kafka events.",
                 "resources": [
                     ("PostgreSQL Official Documentation", "https://www.postgresql.org/docs/", "PostgreSQL", "Documentation", "Authoritative guide to B-Tree/GIN indexes, MVCC, and query plans."),
-                    ("Hussein Nasser — Backend Engineering", "https://www.youtube.com/@hnasr", "YouTube", "YouTube playlist", "Deep dives into database internals, indexing, proxies, and networking."),
+                    ("Hussein Nasser — Backend Engineering (Beginner Playlist)", "https://www.youtube.com/playlist?list=PLQnljOFTspQUNnO4p00ua_C5mKTfldiYT", "YouTube", "YouTube playlist", "Watch core episodes on Database Indexing, ACID Transactions, HTTP/1.1 vs HTTP/2, TLS, Reverse Proxies, and WebSockets (~15 videos)."),
                 ],
                 "modules": [
                     {
@@ -73,7 +73,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "description": "Observability, circuit breakers, sharding, and backend SDE-1/SDE-2 interview drills.",
                 "project_assignment": "Perform 3 timed backend architecture & debugging mock interviews.",
                 "resources": [
-                    ("ByteByteGo — Backend & System Design", "https://www.youtube.com/@ByteByteGo", "YouTube", "YouTube playlist", "Visual explanations of distributed systems and backend architecture."),
+                    ("ByteByteGo — System Design Interview Playlist", "https://www.youtube.com/playlist?list=PLCRMIe5FDPseVvwzRiCQBmNOVUIZSSkP8", "YouTube", "YouTube playlist", "Watch Videos 1–12 covering Rate Limiter, Consistent Hashing, Key-Value Store, URL Shortener, News Feed, and Notification System."),
                 ],
                 "modules": [
                     {
@@ -103,7 +103,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "resources": [
                     ("MDN Web Docs", "https://developer.mozilla.org/en-US/", "MDN", "Documentation", "Canonical reference for HTML, CSS, DOM, Fetch, and Web APIs."),
                     ("React Official Documentation", "https://react.dev/learn", "React Docs", "Documentation", "Modern React rendering, state, effects, and server components."),
-                    ("Theo — t3.gg Full-Stack TypeScript", "https://www.youtube.com/@t3dotgg", "YouTube", "YouTube playlist", "Practical TypeScript, Next.js, and modern web engineering."),
+                    ("Theo (t3.gg) — Next.js App Router Deep Review", "https://www.youtube.com/watch?v=zsa9Ey9INEg", "YouTube", "YouTube video", "Watch full 30-min breakdown of App Router Server Components, Client boundaries, caching pitfalls, and production trade-offs."),
                 ],
                 "modules": [
                     {
@@ -125,7 +125,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "project_assignment": "Build and benchmark a full-stack Next.js SaaS dashboard scoring 95+ Lighthouse.",
                 "resources": [
                     ("Next.js Official Documentation", "https://nextjs.org/docs", "Next.js", "Documentation", "App Router, Server Actions, caching, and deployment."),
-                    ("GreatFrontEnd / Frontend Interview Prep", "https://www.youtube.com/@WebDevSimplified", "YouTube", "YouTube playlist", "Practical UI components, CSS, and frontend interview patterns."),
+                    ("Web Dev Simplified — React Hooks Playlist", "https://www.youtube.com/playlist?list=PLZlA0Gpn_vH8EtggFGERCwMY5u5hOjf-h", "YouTube", "YouTube playlist", "Watch Videos 1–6 (useState, useEffect, useContext, useRef, useMemo/useCallback, custom hooks) — ~90 minutes total."),
                 ],
                 "modules": [
                     {
@@ -156,8 +156,8 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "project_assignment": "Design a star-schema warehouse and Python ingestion pipeline for e-commerce events.",
                 "resources": [
                     ("dbt Official Documentation", "https://docs.getdbt.com/", "dbt Docs", "Documentation", "Analytics engineering transformations, tests, and lineage."),
-                    ("DataExpert.io / Zach Wilson", "https://www.youtube.com/@eczachly_", "YouTube", "YouTube playlist", "Data modeling, Spark, Iceberg, and senior data engineering interviews."),
-                    ("Seattle Data Guy", "https://www.youtube.com/@SeattleDataGuy", "YouTube", "YouTube playlist", "ETL architecture, SQL interviews, and modern data stacks."),
+                    ("Zach Wilson — Free 6-Week Data Engineering Bootcamp (Playlist)", "https://www.youtube.com/playlist?list=PLwUdL9DpGWU0lhwp3WCxRsb1385KFTLYE", "YouTube", "YouTube playlist", "Watch Week 1–3 (Dimensional Modeling, Fact Data Modeling, Apache Spark fundamentals); later guest sessions are optional."),
+                    ("Seattle Data Guy — Data Engineering Bootcamp Playlist", "https://www.youtube.com/playlist?list=PLXRKPZRrlvE6chKJl5jxcZHIeCOPl_bfz", "YouTube", "YouTube playlist", "Watch Videos 1–8 covering Data Engineering Roadmap, SQL modeling, ETL/ELT pipelines, and Airflow basics."),
                 ],
                 "modules": [
                     {
@@ -209,7 +209,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "project_assignment": "Containerize and harden a multi-service app with non-root images and healthchecks.",
                 "resources": [
                     ("Docker Official Docs", "https://docs.docker.com/", "Docker", "Documentation", "Multi-stage builds, networking, Compose, and security."),
-                    ("TechWorld with Nana", "https://www.youtube.com/@TechWorldwithNana", "YouTube", "YouTube playlist", "Docker, Kubernetes, Terraform, and DevOps pipelines."),
+                    ("TechWorld with Nana — Docker Full Course (3h)", "https://www.youtube.com/watch?v=3c-iBn73dDE", "YouTube", "YouTube video", "Watch 0:00–2:15 (Images, Containers, Dockerfile, Docker Compose, Volumes, Networks); skip private registry Nexus demo."),
                 ],
                 "modules": [
                     {
@@ -229,7 +229,8 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "description": "K8s orchestration, Terraform state/modules, GitHub Actions, Prometheus/Grafana, and incident response.",
                 "project_assignment": "Provision a Kubernetes cluster via Terraform with automated CI/CD and Prometheus alerts.",
                 "resources": [
-                    ("Kubernetes Official Docs", "https://kubernetes.io/docs/home/", "Kubernetes", "Documentation", "Workloads, Services, Ingress, RBAC, and HPA."),
+                    ("Kubernetes Official Docs", "https://kubernetes.io/docs/home/", "Kubernetes", "Documentation", "Study Workloads (Pods/Deployments), Services, Ingress, ConfigMaps/Secrets, RBAC, and HPA."),
+                    ("TechWorld with Nana — Kubernetes Full Course (4h)", "https://www.youtube.com/watch?v=X48VuDVv0do", "YouTube", "YouTube video", "Watch 0:00–2:45 (Pods, Deployments, Services, ConfigMaps, Secrets, Ingress, Minikube)."),
                     ("Terraform Docs", "https://developer.hashicorp.com/terraform/docs", "HashiCorp", "Documentation", "Providers, remote state, modules, and drift management."),
                 ],
                 "modules": [
@@ -261,8 +262,8 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "project_assignment": "Write back-of-the-envelope capacity & architecture docs for 5 core building blocks.",
                 "resources": [
                     ("System Design Primer (GitHub)", "https://github.com/donnemartin/system-design-primer", "GitHub", "GitHub repository", "Comprehensive open-source system design reference and Anki decks."),
-                    ("ByteByteGo — System Design", "https://www.youtube.com/@ByteByteGo", "YouTube", "YouTube playlist", "High-clarity diagrams for large-scale distributed systems."),
-                    ("Gaurav Sen — System Design", "https://www.youtube.com/@gkcs", "YouTube", "YouTube playlist", "Interview-focused distributed systems walkthroughs."),
+                    ("ByteByteGo — System Design Interview Playlist", "https://www.youtube.com/playlist?list=PLCRMIe5FDPseVvwzRiCQBmNOVUIZSSkP8", "YouTube", "YouTube playlist", "Watch Videos 1–12 covering Rate Limiter, Consistent Hashing, Key-Value Store, URL Shortener, News Feed, and Notification System."),
+                    ("Gaurav Sen — System Design Playlist", "https://www.youtube.com/playlist?list=PLMCXHnjXnTnvo6alSjVkgxV-VH6EPyvoX", "YouTube", "YouTube playlist", "Watch Videos 1–18 (Load Balancing, Consistent Hashing, Sharding, CAP Theorem, WhatsApp/Instagram/Uber HLD case studies)."),
                 ],
                 "modules": [
                     {
@@ -283,7 +284,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "project_assignment": "Implement 4 complete LLD machines (Parking Lot, Splitwise, Elevator, Rate Limiter) in Java/Python.",
                 "resources": [
                     ("Refactoring Guru — Design Patterns", "https://refactoring.guru/design-patterns", "Refactoring Guru", "Documentation", "Clear examples of creational, structural, and behavioral patterns."),
-                    ("Concept && Coding (Shrayansh Jain) — LLD", "https://www.youtube.com/@ConceptandCoding", "YouTube", "YouTube playlist", "Java Low-Level Design & SOLID interview problems."),
+                    ("Concept && Coding (Shrayansh) — Low Level Design Playlist", "https://www.youtube.com/playlist?list=PL6W8uoQQ2c61X_9e6Net0WdYZidm7zooW", "YouTube", "YouTube playlist", "Watch SOLID Principles (Ep 1), Strategy/Observer/Decorator/Factory Patterns (Ep 2–5), and 5 LLD Case Studies (Parking Lot, Elevator, Splitwise, BookMyShow)."),
                 ],
                 "modules": [
                     {
@@ -313,7 +314,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "project_assignment": "Build an offline-first habit & notes mobile app with local DB sync.",
                 "resources": [
                     ("Android Developers Official Docs", "https://developer.android.com/courses", "Android Docs", "Documentation", "Official Jetpack Compose, Kotlin Coroutines, and architecture guides."),
-                    ("Philipp Lackner — Android & Kotlin", "https://www.youtube.com/@PhilippLackner", "YouTube", "YouTube playlist", "Jetpack Compose, Clean Architecture, and mobile interviews."),
+                    ("Philipp Lackner — Jetpack Compose Beginner Playlist", "https://www.youtube.com/playlist?list=PLQkwcJG4YTCSpJ2NLhDTHhi6XBNfk9WiC", "YouTube", "YouTube playlist", "Complete Parts 1–12 (State, Rows/Columns, LazyColumn, Effects, Navigation Compose) before moving to Clean Architecture."),
                 ],
                 "modules": [
                     {
@@ -363,7 +364,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "resources": [
                     ("OWASP Top 10 Official Project", "https://owasp.org/www-project-top-ten/", "OWASP", "Documentation", "Authoritative guide to modern web & API vulnerabilities."),
                     ("PortSwigger Web Security Academy", "https://portswigger.net/web-security", "PortSwigger", "Practice assignment", "Free interactive labs for SQLi, XSS, SSRF, CSRF, and OAuth flaws."),
-                    ("LiveOverflow — Security Engineering", "https://www.youtube.com/@LiveOverflow", "YouTube", "YouTube playlist", "Deep technical security concepts and exploit mechanics."),
+                    ("LiveOverflow — Binary Exploitation & Security Course (Playlist)", "https://www.youtube.com/playlist?list=PLhixgUqwRTjxglIswKp9mpkfPNfHkzyeN", "YouTube", "YouTube playlist", "Watch bin 0x00–0x12 (Linux fundamentals, ELF binaries, Stack/Buffer Overflows, Format Strings) alongside GDB practice."),
                 ],
                 "modules": [
                     {
@@ -413,8 +414,8 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "resources": [
                     ("Striver's A2Z DSA Course Sheet", "https://takeuforward.org/strivers-a2z-dsa-course/strivers-a2z-dsa-course-sheet-2", "takeUforward", "Practice assignment", "Complete 450+ step-by-step DSA roadmap."),
                     ("NeetCode Roadmap", "https://neetcode.io/roadmap", "NeetCode", "Documentation", "Pattern dependency tree for coding interviews."),
-                    ("take U forward (Striver) YouTube", "https://www.youtube.com/@takeUforward", "YouTube", "YouTube playlist", "Brute-to-optimal explanations and dry runs."),
-                    ("Kunal Kushwaha — Java + DSA", "https://www.youtube.com/@KunalKushwaha", "YouTube", "YouTube playlist", "Java-first DSA intuition and recursion/trees."),
+                    ("Striver — Binary Search Beginner to Advanced (Playlist)", "https://www.youtube.com/playlist?list=PLgUwDviBIf0pMFMWuuvDNMAkoQFi-h0ZF", "YouTube", "YouTube playlist", "Watch BS-1 to BS-18 (BS on 1D arrays + BS on Answers like Koko/Ship/Aggressive Cows); BS on 2D arrays optional."),
+                    ("Kunal Kushwaha — Java + DSA + Interview Prep Playlist", "https://www.youtube.com/playlist?list=PL9gnSGHSqcnr_DxHsP7AW9ftq0AtAyYqJ", "YouTube", "YouTube playlist", "Start at Video 12 (Arrays/Binary Search/Sorting → Recursion/Backtracking → Trees); skip Videos 1–11 if you know Java basics."),
                 ],
                 "modules": [
                     {
@@ -435,7 +436,9 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "description": "Master recursion/backtracking, trees/heaps/tries, graph traversals/shortest paths, DP, and timed mocks.",
                 "project_assignment": "Complete 5 timed 45-minute mock coding interviews in Java/Python.",
                 "resources": [
-                    ("NeetCode YouTube Explanations", "https://www.youtube.com/@NeetCode", "YouTube", "YouTube playlist", "Crisp pattern walkthroughs for trees, graphs, and DP."),
+                    ("Striver — Graph Series Full Playlist (56 Videos)", "https://www.youtube.com/playlist?list=PLgUwDviBIf0oE3gA41TKO2H5bHpPd7fzn", "YouTube", "YouTube playlist", "Must watch G-1 to G-28 (BFS/DFS, Cycle Detection, Topo Sort, Shortest Path, Dijkstra) and G-45 to G-47 (MST/DSU)."),
+                    ("Striver — Dynamic Programming Playlist (56 Videos)", "https://www.youtube.com/playlist?list=PLgUwDviBIf0qUlt5H_kiKYaNSqJ81PMMY", "YouTube", "YouTube playlist", "Watch DP-1 to DP-30 in sequence (1D, Grids, Subsequences, Knapsack, Strings); cover DP-35+ after first 30."),
+                    ("NeetCode — Blind 75 Video Solutions Playlist", "https://www.youtube.com/playlist?list=PLot-Xpze53ldVwtstag2TL4HQhAnC8ATf", "YouTube", "YouTube playlist", "Watch only after a 20-minute solo attempt per problem; focus on the 5-minute intuition drawing first."),
                     ("LeetCode Problemset", "https://leetcode.com/problemset/", "LeetCode", "LeetCode problem", "Timed problem practice and contest drills."),
                 ],
                 "modules": [
@@ -468,7 +471,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "resources": [
                     ("Playwright Official Docs", "https://playwright.dev/docs/intro", "Playwright", "Documentation", "Modern fast cross-browser E2E testing and trace viewer."),
                     ("Pytest Official Documentation", "https://docs.pytest.org/en/stable/", "Pytest", "Documentation", "Fixtures, parametrization, markers, and coverage."),
-                    ("Automation Step by Step", "https://www.youtube.com/@AutomationStepByStep", "YouTube", "YouTube playlist", "API testing, Playwright, Selenium, and CI automation."),
+                    ("Automation Step by Step — Playwright Beginner Tutorials (Playlist)", "https://www.youtube.com/playlist?list=PLhW3qG5bs-L9sJKoT1LC5grGT77sfW0Z8", "YouTube", "YouTube playlist", "Complete Tutorials 1–15 (Install, First Test, Locators, Assertions, Trace Viewer, Page Object Model)."),
                 ],
                 "modules": [
                     {
@@ -517,7 +520,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "project_assignment": "Write a ring-buffer UART driver and state machine in C.",
                 "resources": [
                     ("cppreference.com (C & C++)", "https://en.cppreference.com/w/", "cppreference", "Documentation", "Canonical C/C++ language and standard library reference."),
-                    ("Jacob Sorber — Embedded & C Programming", "https://www.youtube.com/@JacobSorber", "YouTube", "YouTube playlist", "Practical C memory, pointers, concurrency, and systems programming."),
+                    ("Jacob Sorber — Beginner C & Pointers Playlist", "https://www.youtube.com/playlist?list=PL9IEJIKnBJjG5H0ylFAzpzs9gSmW_eICB", "YouTube", "YouTube playlist", "Focus on Pointers, Pointer Arithmetic, Arrays/Strings, Structs, and Dynamic Memory (`malloc`/`free`) lessons (first ~15 videos)."),
                 ],
                 "modules": [
                     {
@@ -565,7 +568,7 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
                 "project_assignment": "Write and rehearse 8 STAR stories tailored to your target engineering role.",
                 "resources": [
                     ("Tech Interview Handbook — Behavioral", "https://www.techinterviewhandbook.org/behavioral-interview/", "Tech Interview Handbook", "Documentation", "Structured guide to STAR stories and top behavioral questions."),
-                    ("Jeff Su — Career & Interview Prep", "https://www.youtube.com/@JeffSu", "YouTube", "YouTube playlist", "Clear, practical frameworks for STAR behavioral interviews."),
+                    ("Jeff Su — Common Behavioral Interview Questions (Playlist)", "https://www.youtube.com/playlist?list=PLo-kPya_Ww2wLc0USlqpuN_OAtJjc6qoP", "YouTube", "YouTube playlist", "Watch Videos 1–6 (Tell Me About Yourself, STAR/CARL behavioral structure, Strengths/Weaknesses, Conflict Resolution)."),
                 ],
                 "modules": [
                     {
