@@ -1,10 +1,14 @@
-name: LearnForge PR Checks
+name: LearnForge CI Pipeline
 
 on:
+  push:
   pull_request:
     branches: [main, master]
-  push:
-    branches-ignore: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend-checks:
@@ -25,10 +29,12 @@ jobs:
           pip install -r requirements.txt ruff pip-audit
       - name: Backend lint (Ruff)
         run: ruff check app tests
-      - name: Validate Alembic migrations
-        run: alembic upgrade head
+      - name: Validate Alembic migrations & model sync
+        run: |
+          alembic upgrade head
+          alembic check
       - name: Run pytest suite
-        run: pytest -v
+        run: pytest -v --tb=short
       - name: Python dependency vulnerability audit
         run: pip-audit -r requirements.txt --progress-spinner off
 
@@ -57,11 +63,57 @@ jobs:
       - name: Node dependency security audit
         run: npm audit --audit-level=high
 
-  docker-validate:
+  docker-build-validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate Docker Compose manifest
-        run: docker compose -f docker-compose.yml config --quiet
-      - name: Verify Dockerfiles exist cleanly
-        run: test -f backend/Dockerfile && test -f frontend/Dockerfile && test -f render.yaml && test -f frontend/vercel.json
+      - uses: docker/setup-buildx-action@v3
+      - name: Validate Docker Compose & platform manifests
+        run: |
+          docker compose -f docker-compose.yml config --quiet
+          test -f backend/Dockerfile
+          test -f frontend/Dockerfile
+          test -f render.yaml
+          test -f frontend/vercel.json
+      - name: Test build backend Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: false
+          tags: learnforge-backend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Test build frontend Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: false
+          tags: learnforge-frontend:ci
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.learnforge.example.com
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-preview:
+    if: github.event_name == 'pull_request'
+    needs: [backend-checks, frontend-checks]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy PR Preview to Vercel
+        working-directory: frontend
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "Vercel secrets not configured — skipping PR preview deploy." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npx vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
+          npx vercel build --token="$VERCEL_TOKEN"
+          PREVIEW_URL=$(npx vercel deploy --prebuilt --token="$VERCEL_TOKEN")
+          echo "Preview URL: $PREVIEW_URL" >> "$GITHUB_STEP_SUMMARY"

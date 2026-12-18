@@ -1,9 +1,13 @@
 # LearnForge
 
+[![LearnForge CI Pipeline](https://github.com/Suryakumarkv/LearnForge/actions/workflows/ci.yml/badge.svg)](https://github.com/Suryakumarkv/LearnForge/actions/workflows/ci.yml)
+[![LearnForge CD Pipeline](https://github.com/Suryakumarkv/LearnForge/actions/workflows/deploy.yml/badge.svg)](https://github.com/Suryakumarkv/LearnForge/actions/workflows/deploy.yml)
+
 Personal AI Engineering + Java DSA Learning Management Platform.
 
 > **Documentation:**
 > - Developer Architecture & Change Playbooks: [docs/REFERENCE.md](docs/REFERENCE.md)
+> - Code Quality & Health Audit Report: [docs/HEALTH_AUDIT.md](docs/HEALTH_AUDIT.md)
 > - Production Audit Report: [docs/DEPLOYMENT_AUDIT.md](docs/DEPLOYMENT_AUDIT.md)
 > - Production Architecture: [docs/PRODUCTION_ARCHITECTURE.md](docs/PRODUCTION_ARCHITECTURE.md)
 > - Deployment Guide (Vercel + Render + Neon + Upstash): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
@@ -107,3 +111,12 @@ npm run build
 3. Add `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_WEBHOOK_SECRET` to `.env`.
 4. Optionally point a GitHub repository push webhook to `POST /api/github/webhook` with `application/json` and the same `GITHUB_WEBHOOK_SECRET`.
 5. Tokens remain exclusively server-side and are never exposed to frontend responses.
+
+## CI/CD Pipeline (GitHub Actions)
+
+- **Continuous Integration ([.github/workflows/ci.yml](.github/workflows/ci.yml))**: Runs on every push and pull request to `main`/`master`:
+  - `backend-checks`: `ruff check app tests`, `alembic upgrade head`, `alembic check`, `pytest -v`, and `pip-audit`.
+  - `frontend-checks`: `tsc --noEmit`, `npm run lint`, `npm run build`, and `npm audit`.
+  - `docker-build-validate`: `docker compose config --quiet` plus build validation for both `backend/Dockerfile` and `frontend/Dockerfile`.
+  - `deploy-preview`: Automated Vercel PR preview deployments when `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` secrets are set.
+- **Continuous Deployment ([.github/workflows/deploy.yml](.github/workflows/deploy.yml))**: Runs on approved pushes to `main` (guarded by the `production` GitHub Environment), triggers Render backend (`RENDER_DEPLOY_HOOK_URL`) and Vercel production (`VERCEL_TOKEN`), and verifies `/health`, `/ready`, and frontend HTTP status.
