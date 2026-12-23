@@ -32,6 +32,11 @@ const DOMAIN_VISUALS: Record<string, DomainVisual> = {
     colorClass: "text-sky-400",
     bgClass: "bg-sky-500/12 border-sky-500/25",
   },
+  "python-fastapi-backend": {
+    icon: Server,
+    colorClass: "text-emerald-400",
+    bgClass: "bg-emerald-500/12 border-emerald-500/25",
+  },
   "frontend-fullstack": {
     icon: Layout,
     colorClass: "text-violet-400",

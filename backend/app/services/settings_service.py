@@ -1,12 +1,12 @@
-"""Settings & user preferences personalization service."""
+"""Business Logic Layer: Settings & User Preferences service delegating persistence to UserRepository."""
 
 import uuid
 
 from fastapi import HTTPException
-from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
-from app.models.user import User, UserPreferences
+from app.models.user import UserPreferences
+from app.repositories.user_repository import UserRepository
 from app.schemas.auth import UserResponse
 from app.schemas.projects_analytics import SettingsUpdateRequest
 
@@ -16,11 +16,10 @@ class SettingsService:
 
     def __init__(self, db: Session) -> None:
         self.db = db
+        self.user_repo = UserRepository(db)
 
     def get_settings(self, user_id: uuid.UUID) -> UserResponse:
-        user = self.db.scalar(
-            select(User).options(joinedload(User.preferences)).where(User.id == user_id)
-        )
+        user = self.user_repo.get_by_id(user_id)
         if user is None:
             raise HTTPException(status_code=404, detail="User not found.")
         return UserResponse.model_validate(user)
@@ -28,9 +27,7 @@ class SettingsService:
     def update_settings(
         self, user_id: uuid.UUID, payload: SettingsUpdateRequest
     ) -> UserResponse:
-        user = self.db.scalar(
-            select(User).options(joinedload(User.preferences)).where(User.id == user_id)
-        )
+        user = self.user_repo.get_by_id(user_id)
         if user is None:
             raise HTTPException(status_code=404, detail="User not found.")
 

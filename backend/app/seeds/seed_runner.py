@@ -211,6 +211,7 @@ def seed_roadmap_and_resources(db: Session, user_id: uuid.UUID) -> Roadmap:
 
 def seed_user_workspace(db: Session, user_id: uuid.UUID) -> None:
     """Seed all curriculum modules for a user idempotently."""
+    from app.services.backend_roadmap_service import BackendRoadmapService
     from app.services.notification_service import NotificationService
     from app.services.project_service import ProjectService
 
@@ -218,3 +219,4 @@ def seed_user_workspace(db: Session, user_id: uuid.UUID) -> None:
     seed_dsa_problems(db, user_id)
     NotificationService(db).ensure_default_rules(user_id)
     ProjectService(db).seed_projects(user_id)
+    BackendRoadmapService(db)._ensure_seeded(user_id)

@@ -477,3 +477,321 @@ export interface AnalyticsData {
 }
 
 type intNumber = number;
+
+export interface BackendPlanConfig {
+  id: string;
+  start_date: string;
+  current_week: number;
+  daily_backend_minutes: number;
+  daily_dsa_minutes: number;
+  daily_project_minutes: number;
+  daily_revision_minutes: number;
+}
+
+export interface BackendMilestone {
+  id: string;
+  month_number: number;
+  month_title: string;
+  title: string;
+  order_index: number;
+  is_completed: boolean;
+  completed_at: string | null;
+}
+
+export interface BackendMilestoneMonthGroup {
+  month_number: number;
+  month_title: string;
+  completed_count: number;
+  total_count: number;
+  milestones: BackendMilestone[];
+}
+
+export interface BackendSkillItem {
+  id: string;
+  section_type: string;
+  section_key: string;
+  item_key: string;
+  title: string;
+  is_completed: boolean;
+  notes: string;
+  completed_at: string | null;
+}
+
+export interface BackendSkillPillar {
+  number: string;
+  key: string;
+  title: string;
+  summary: string;
+  completed_count: number;
+  total_count: number;
+  progress_percentage: number;
+  items: BackendSkillItem[];
+}
+
+export interface BackendWeekSequence {
+  week_number: number;
+  label: string;
+  range: string;
+  title: string;
+  daily_backend_deliverable: {
+    title: string;
+    description: string;
+    acceptance_criteria: string;
+  };
+  items: BackendSkillItem[];
+}
+
+export interface BackendMonthSequence {
+  month: number;
+  badge: string;
+  title: string;
+  milestone: string;
+  deliverable_title: string;
+  deliverable_items: string[];
+  completed_topics: number;
+  total_topics: number;
+  progress_percentage: number;
+  weeks: BackendWeekSequence[];
+}
+
+export interface BackendFlagshipProject {
+  id: string | null;
+  level: string;
+  title: string;
+  demonstrates: string;
+  description: string;
+  tech_stack: string[];
+  highlights: string[];
+  status: string;
+  progress_percentage: number;
+}
+
+export interface BackendCuratedResource {
+  subject: string;
+  title: string;
+  url: string;
+  platform: string;
+  resource_type: string;
+  completion_status: string;
+  is_bookmarked: boolean;
+}
+
+export interface BackendTargetStandard {
+  id: string;
+  skill: string;
+  target: string;
+  is_completed: boolean;
+}
+
+export interface DailyDeliverable {
+  id: string;
+  deliverable_date: string;
+  week_number: number;
+  month_number: number;
+  track: "backend" | "dsa" | "project" | "revision";
+  title: string;
+  description: string;
+  acceptance_criteria: string;
+  estimated_minutes: number;
+  actual_minutes: number;
+  is_completed: boolean;
+  proof_note: string;
+  github_url: string;
+  completed_at: string | null;
+  is_custom: boolean;
+  order_index: number;
+}
+
+export interface DailyDeliverablesDay {
+  deliverable_date: string;
+  current_week: number;
+  current_month: number;
+  week_title: string;
+  month_deliverable_title: string;
+  completed_count: number;
+  total_count: number;
+  completion_percentage: number;
+  total_estimated_minutes: number;
+  total_actual_minutes: number;
+  items: DailyDeliverable[];
+}
+
+export interface Backend6MRoadmap {
+  overview: {
+    title: string;
+    subtitle: string;
+    primary_stack: string;
+    interview_language: string;
+    daily_commitment: string;
+    duration: string;
+    expected_outcome: string;
+    recommendation_summary: string;
+    advantages: string[];
+    technology_priority: Array<{
+      stack: string;
+      priority: string;
+      focus: string;
+    }>;
+    daily_routine: Array<{
+      track: string;
+      label: string;
+      focus: string;
+      minutes: number;
+    }>;
+    weekly_target: string[];
+  };
+  config: BackendPlanConfig;
+  overall_milestone_progress: number;
+  milestones_completed: number;
+  milestones_total: number;
+  overall_skill_progress: number;
+  skills_completed: number;
+  skills_total: number;
+  milestone_months: BackendMilestoneMonthGroup[];
+  skill_pillars: BackendSkillPillar[];
+  months_sequence: BackendMonthSequence[];
+  flagship_projects: BackendFlagshipProject[];
+  java_track: {
+    advice: string;
+    areas: Array<{ area: string; cover: string }>;
+  };
+  curated_resources: BackendCuratedResource[];
+  target_standards: BackendTargetStandard[];
+  today_deliverables: DailyDeliverablesDay;
+}
+
+export type ApplicationStatus =
+  | "Interested"
+  | "Applied"
+  | "Online Assessment"
+  | "Technical Interview"
+  | "Managerial Interview"
+  | "HR Interview"
+  | "Offer Received"
+  | "Rejected"
+  | "Withdrawn";
+
+export type WorkMode = "Remote" | "Hybrid" | "Onsite";
+
+export type InterviewOutcome =
+  | "Scheduled"
+  | "Passed"
+  | "Pending"
+  | "Failed"
+  | "Cancelled"
+  | "Rescheduled";
+
+export type PrepCategory =
+  | "DSA Question"
+  | "LeetCode Problem"
+  | "System Design"
+  | "LLD"
+  | "Backend Interview"
+  | "Interview Experience"
+  | "Technical Documentation"
+  | "YouTube Tutorial"
+  | "Personal Note";
+
+export interface CompanyItem {
+  id: string;
+  name: string;
+  careers_url: string;
+  website_url: string;
+  industry: string;
+  location: string;
+  notes: string;
+  applications_count: number;
+  resources_count: number;
+  created_at: string;
+}
+
+export interface StatusHistoryItem {
+  id: string;
+  application_id: string;
+  from_status: string | null;
+  to_status: string;
+  note: string;
+  changed_at: string;
+}
+
+export interface InterviewItem {
+  id: string;
+  application_id: string;
+  company_id: string;
+  company_name: string;
+  job_title: string;
+  interview_round: string;
+  scheduled_at: string;
+  duration_minutes: number;
+  meeting_link: string;
+  preparation_notes: string;
+  reminder_enabled: boolean;
+  reminder_minutes_before: number;
+  feedback: string;
+  outcome: InterviewOutcome;
+  created_at: string;
+}
+
+export interface PrepResourceItem {
+  id: string;
+  company_id: string;
+  application_id: string | null;
+  company_name: string;
+  job_title: string;
+  category: PrepCategory;
+  title: string;
+  url: string;
+  notes: string;
+  is_completed: boolean;
+  created_at: string;
+}
+
+export interface JobApplicationSummary {
+  id: string;
+  company_id: string;
+  company_name: string;
+  job_title: string;
+  job_description: string;
+  job_posting_url: string;
+  company_careers_url: string;
+  location: string;
+  work_mode: WorkMode;
+  salary_package: string;
+  date_applied: string;
+  status: ApplicationStatus;
+  personal_notes: string;
+  interviews_count: number;
+  resources_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobApplicationDetail extends JobApplicationSummary {
+  status_history: StatusHistoryItem[];
+  interviews: InterviewItem[];
+  prep_resources: PrepResourceItem[];
+}
+
+export interface JobDashboard {
+  total_applications: number;
+  applications_in_progress: number;
+  interviews_scheduled: number;
+  offers_received: number;
+  rejected_applications: number;
+  upcoming_interviews: InterviewItem[];
+  recent_applications: JobApplicationSummary[];
+}
+
+export interface JobAnalytics {
+  total_applications: number;
+  applications_in_progress: number;
+  interviews_scheduled: number;
+  interview_conversion_rate: number;
+  offers_received: number;
+  rejected_applications: number;
+  withdrawn_applications: number;
+  applications_over_time: Array<{ period: string; count: number }>;
+  applications_by_status: Array<{ status: string; count: number }>;
+  company_distribution: Array<{ company_name: string; count: number }>;
+  upcoming_interviews: InterviewItem[];
+}

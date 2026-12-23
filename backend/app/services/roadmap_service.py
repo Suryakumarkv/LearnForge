@@ -1,17 +1,19 @@
-"""Service layer for Roadmap, Phases, Topics, Subtopics, and Learning Resources."""
+"""Business Logic Layer: Roadmap Service delegating persistence strictly to RoadmapRepository & ProgressRepository."""
 
 import uuid
 from datetime import timedelta
 from typing import List, Optional
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
+from app.core.redis_client import cache
 from app.models.base import utcnow
 from app.models.resource import LearningResource
 from app.models.revision import RevisionSchedule
-from app.models.roadmap import Module, Roadmap, RoadmapPhase, Subtopic, Topic
+from app.models.roadmap import RoadmapPhase, Topic
+from app.repositories.progress_repository import ProgressRepository
+from app.repositories.roadmap_repository import RoadmapRepository
 from app.schemas.roadmap import (
     DomainRoadmapSummary,
     ModuleResponse,
@@ -35,35 +37,18 @@ class RoadmapService:
 
     def __init__(self, db: Session) -> None:
         self.db = db
+        self.repo = RoadmapRepository(db)
+        self.progress_repo = ProgressRepository(db)
 
     def _ensure_seeded(self, user_id: uuid.UUID) -> None:
-        existing_count = self.db.scalar(
-            select(func.count(Roadmap.id)).where(Roadmap.user_id == user_id)
-        )
-        has_legacy_channel = self.db.scalar(
-            select(LearningResource.id)
-            .where(
-                LearningResource.user_id == user_id,
-                LearningResource.url.like("%youtube.com/@%"),
-            )
-            .limit(1)
-        )
-        if not existing_count or existing_count < (1 + len(DOMAIN_ROADMAPS)) or has_legacy_channel is not None:
+        existing_count = self.repo.count_roadmaps(user_id)
+        has_legacy = self.repo.has_legacy_channel_resources(user_id)
+        if not existing_count or existing_count < (1 + len(DOMAIN_ROADMAPS)) or has_legacy:
             seed_roadmap_and_resources(self.db, user_id)
 
     def list_domain_roadmaps(self, user_id: uuid.UUID) -> List[DomainRoadmapSummary]:
         self._ensure_seeded(user_id)
-        roadmaps = list(
-            self.db.scalars(
-                select(Roadmap)
-                .where(Roadmap.user_id == user_id)
-                .options(
-                    selectinload(Roadmap.phases)
-                    .selectinload(RoadmapPhase.modules)
-                    .selectinload(Module.topics)
-                )
-            )
-        )
+        roadmaps = self.repo.list_roadmaps_with_topics(user_id)
         summaries: List[DomainRoadmapSummary] = []
         for rm in roadmaps:
             total = 0
@@ -89,7 +74,6 @@ class RoadmapService:
                     progress_percentage=pct,
                 )
             )
-        # Keep ai-engineering first, then alphabetical
         summaries.sort(key=lambda s: (0 if s.domain_slug == "ai-engineering" else 1, s.title))
         return summaries
 
@@ -97,16 +81,7 @@ class RoadmapService:
         self, user_id: uuid.UUID, domain_slug: str = "ai-engineering"
     ) -> RoadmapResponse:
         self._ensure_seeded(user_id)
-        roadmap = self.db.scalar(
-            select(Roadmap)
-            .where(Roadmap.user_id == user_id, Roadmap.domain_slug == domain_slug)
-            .options(
-                selectinload(Roadmap.phases)
-                .selectinload(RoadmapPhase.modules)
-                .selectinload(Module.topics)
-                .selectinload(Topic.subtopics)
-            )
-        )
+        roadmap = self.repo.get_roadmap_by_domain(user_id, domain_slug)
         if roadmap is None:
             raise HTTPException(status_code=404, detail="Roadmap not found.")
 
@@ -154,16 +129,7 @@ class RoadmapService:
         ]
 
     def get_phase(self, user_id: uuid.UUID, phase_id: uuid.UUID) -> PhaseDetailResponse:
-        phase = self.db.scalar(
-            select(RoadmapPhase)
-            .join(Roadmap, RoadmapPhase.roadmap_id == Roadmap.id)
-            .where(RoadmapPhase.id == phase_id, Roadmap.user_id == user_id)
-            .options(
-                selectinload(RoadmapPhase.modules)
-                .selectinload(Module.topics)
-                .selectinload(Topic.subtopics)
-            )
-        )
+        phase = self.repo.get_phase_by_id(user_id, phase_id)
         if phase is None:
             raise HTTPException(status_code=404, detail="Phase not found.")
         return self._build_phase_detail(phase)
@@ -174,13 +140,7 @@ class RoadmapService:
         topic_id: uuid.UUID,
         payload: TopicUpdateRequest,
     ) -> TopicResponse:
-        topic = self.db.scalar(
-            select(Topic)
-            .join(RoadmapPhase, Topic.phase_id == RoadmapPhase.id)
-            .join(Roadmap, RoadmapPhase.roadmap_id == Roadmap.id)
-            .where(Topic.id == topic_id, Roadmap.user_id == user_id)
-            .options(selectinload(Topic.subtopics))
-        )
+        topic = self.repo.get_topic_by_id(user_id, topic_id)
         if topic is None:
             raise HTTPException(status_code=404, detail="Topic not found.")
 
@@ -205,6 +165,7 @@ class RoadmapService:
 
         self.db.commit()
         self.db.refresh(topic)
+        cache.delete(f"dash_stats:{user_id}")
         return TopicResponse.model_validate(topic)
 
     def toggle_subtopic(
@@ -213,24 +174,14 @@ class RoadmapService:
         subtopic_id: uuid.UUID,
         is_completed: bool,
     ) -> TopicResponse:
-        subtopic = self.db.scalar(
-            select(Subtopic)
-            .join(Topic, Subtopic.topic_id == Topic.id)
-            .join(RoadmapPhase, Topic.phase_id == RoadmapPhase.id)
-            .join(Roadmap, RoadmapPhase.roadmap_id == Roadmap.id)
-            .where(Subtopic.id == subtopic_id, Roadmap.user_id == user_id)
-        )
+        subtopic = self.repo.get_subtopic_by_id(user_id, subtopic_id)
         if subtopic is None:
             raise HTTPException(status_code=404, detail="Subtopic not found.")
 
         subtopic.is_completed = is_completed
         self.db.commit()
 
-        topic = self.db.scalar(
-            select(Topic)
-            .where(Topic.id == subtopic.topic_id)
-            .options(selectinload(Topic.subtopics))
-        )
+        topic = self.repo.get_topic_plain(subtopic.topic_id)
         return TopicResponse.model_validate(topic)
 
     def list_resources(
@@ -244,43 +195,29 @@ class RoadmapService:
         search: Optional[str] = None,
     ) -> List[ResourceResponse]:
         self._ensure_seeded(user_id)
-        # Map phase_id -> (domain_slug, domain_title)
         phase_domain_map: dict[uuid.UUID, tuple[str, str]] = {}
-        for ph, rm in self.db.execute(
-            select(RoadmapPhase, Roadmap)
-            .join(Roadmap, RoadmapPhase.roadmap_id == Roadmap.id)
-            .where(Roadmap.user_id == user_id)
-        ):
+        for ph, rm in self.repo.list_phase_domain_pairs(user_id):
             phase_domain_map[ph.id] = (rm.domain_slug, rm.title)
 
-        stmt = select(LearningResource).where(LearningResource.user_id == user_id)
-        if phase_id is not None:
-            stmt = stmt.where(LearningResource.phase_id == phase_id)
-        if domain:
-            if domain == "dsa":
-                stmt = stmt.where(LearningResource.phase_id == None)  # noqa: E711
-            else:
-                matching_phase_ids = [
-                    pid for pid, (dslug, _) in phase_domain_map.items() if dslug == domain
-                ]
-                if not matching_phase_ids:
-                    return []
-                stmt = stmt.where(LearningResource.phase_id.in_(matching_phase_ids))
-        if resource_type:
-            stmt = stmt.where(LearningResource.resource_type == resource_type)
-        if platform:
-            stmt = stmt.where(LearningResource.platform == platform)
-        if bookmarked is not None:
-            stmt = stmt.where(LearningResource.is_bookmarked == bookmarked)
-        if search:
-            like = f"%{search.strip()}%"
-            stmt = stmt.where(
-                LearningResource.title.ilike(like)
-                | LearningResource.notes.ilike(like)
-                | LearningResource.platform.ilike(like)
-            )
-        stmt = stmt.order_by(LearningResource.is_bookmarked.desc(), LearningResource.title.asc())
-        items = list(self.db.scalars(stmt))
+        dsa_only = domain == "dsa"
+        matching_phase_ids: Optional[List[uuid.UUID]] = None
+        if domain and not dsa_only:
+            matching_phase_ids = [
+                pid for pid, (dslug, _) in phase_domain_map.items() if dslug == domain
+            ]
+            if not matching_phase_ids:
+                return []
+
+        items = self.repo.list_resources(
+            user_id,
+            phase_id=phase_id,
+            phase_ids_in=matching_phase_ids,
+            dsa_only=dsa_only,
+            resource_type=resource_type,
+            platform=platform,
+            bookmarked=bookmarked,
+            search=search,
+        )
         out: List[ResourceResponse] = []
         for r in items:
             dto = ResourceResponse.model_validate(r)
@@ -313,7 +250,7 @@ class RoadmapService:
             verification_note=note,
             notes=payload.notes.strip(),
         )
-        self.db.add(res)
+        self.repo.add_resource(res)
         self.db.commit()
         self.db.refresh(res)
         return ResourceResponse.model_validate(res)
@@ -324,12 +261,7 @@ class RoadmapService:
         resource_id: uuid.UUID,
         payload: ResourceUpdateRequest,
     ) -> ResourceResponse:
-        res = self.db.scalar(
-            select(LearningResource).where(
-                LearningResource.id == resource_id,
-                LearningResource.user_id == user_id,
-            )
-        )
+        res = self.repo.get_resource_by_id(user_id, resource_id)
         if res is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -348,26 +280,16 @@ class RoadmapService:
         return ResourceResponse.model_validate(res)
 
     def delete_resource(self, user_id: uuid.UUID, resource_id: uuid.UUID) -> None:
-        res = self.db.scalar(
-            select(LearningResource).where(
-                LearningResource.id == resource_id,
-                LearningResource.user_id == user_id,
-            )
-        )
+        res = self.repo.get_resource_by_id(user_id, resource_id)
         if res is None:
             raise HTTPException(status_code=404, detail="Resource not found.")
-        self.db.delete(res)
+        self.repo.delete_resource(res)
         self.db.commit()
 
     def _ensure_topic_revision(self, user_id: uuid.UUID, topic: Topic) -> None:
-        existing = self.db.scalar(
-            select(RevisionSchedule).where(
-                RevisionSchedule.user_id == user_id,
-                RevisionSchedule.topic_id == topic.id,
-            )
-        )
+        existing = self.progress_repo.get_revision_for_topic(user_id, topic.id)
         if existing is None:
-            self.db.add(
+            self.progress_repo.add_revision(
                 RevisionSchedule(
                     user_id=user_id,
                     item_type="topic",

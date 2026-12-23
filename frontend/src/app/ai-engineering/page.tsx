@@ -3,7 +3,7 @@
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Clock, CheckSquare, Square, Save, PlayCircle, BookOpen } from "lucide-react";
+import { ExternalLink, Clock, CheckSquare, Square, Save, PlayCircle, BookOpen, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +27,17 @@ function WorkbenchContent() {
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(initialTopic);
   const [notesByTopic, setNotesByTopic] = useState<Record<string, string>>({});
   const [minutesInput, setMinutesInput] = useState("30");
+  const [focusQuestion, setFocusQuestion] = useState("");
+  const [studyGuide, setStudyGuide] = useState<{
+    provider_mode: string;
+    topic_title: string;
+    difficulty: string;
+    summary: string;
+    key_concepts: string[];
+    hands_on_plan: string[];
+    interview_questions: string[];
+    recommended_resources: string[];
+  } | null>(null);
 
   const { data: domains = [] } = useQuery({
     queryKey: ["roadmap", "domains"],
@@ -103,6 +114,28 @@ function WorkbenchContent() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["roadmap"] });
     },
+  });
+
+  const studyGuideMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<{
+        provider_mode: string;
+        topic_title: string;
+        difficulty: string;
+        summary: string;
+        key_concepts: string[];
+        hands_on_plan: string[];
+        interview_questions: string[];
+        recommended_resources: string[];
+      }>("/api/ai-learning/study-guide", {
+        method: "POST",
+        body: JSON.stringify({
+          domain_slug: selectedDomain,
+          topic_id: activeTopic?.id || null,
+          focus_question: focusQuestion.trim(),
+        }),
+      }),
+    onSuccess: (res) => setStudyGuide(res),
   });
 
   const phaseResources = useMemo(
@@ -438,6 +471,78 @@ function WorkbenchContent() {
                         <Save className="h-3.5 w-3.5" />
                         Save Notes
                       </Button>
+                    </CardContent>
+                  </Card>
+
+                  {/* AI Learning Service Study Brief */}
+                  <Card>
+                    <CardHeader>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="h-4 w-4 text-indigo-400" />
+                          <CardTitle>AI Study Brief</CardTitle>
+                        </div>
+                        {studyGuide && (
+                          <Badge variant="default">
+                            {studyGuide.provider_mode === "live_api"
+                              ? "Live AI Provider"
+                              : "Structured Curriculum Guide"}
+                          </Badge>
+                        )}
+                      </div>
+                      <CardDescription>
+                        Synthesize key concepts, hands-on plan, and interview prompts for this topic
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3 text-xs">
+                      <div className="flex flex-wrap gap-2">
+                        <Input
+                          value={focusQuestion}
+                          onChange={(e) => setFocusQuestion(e.target.value)}
+                          placeholder="Optional focus question (e.g. failure modes or concurrency trade-offs)..."
+                          className="flex-1 min-w-[220px]"
+                        />
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={studyGuideMutation.isPending}
+                          onClick={() => studyGuideMutation.mutate()}
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          {studyGuideMutation.isPending ? "Generating..." : "Generate Brief"}
+                        </Button>
+                      </div>
+
+                      {studyGuide && (
+                        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 space-y-2.5">
+                          <div className="font-semibold text-[var(--text-primary)]">
+                            {studyGuide.topic_title} ({studyGuide.difficulty})
+                          </div>
+                          <p className="text-[var(--text-secondary)]">{studyGuide.summary}</p>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div>
+                              <div className="font-semibold text-[var(--text-primary)] mb-1">
+                                Key Concepts
+                              </div>
+                              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-[var(--text-secondary)]">
+                                {studyGuide.key_concepts.map((c) => (
+                                  <li key={c}>{c}</li>
+                                ))}
+                              </ul>
+                            </div>
+                            <div>
+                              <div className="font-semibold text-[var(--text-primary)] mb-1">
+                                Interview Prompts
+                              </div>
+                              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-[var(--text-secondary)]">
+                                {studyGuide.interview_questions.map((q) => (
+                                  <li key={q}>{q}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 </>

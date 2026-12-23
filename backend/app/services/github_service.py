@@ -1,4 +1,4 @@
-"""GitHub OAuth, REST API sync, HMAC webhook processing, and activity tracking."""
+"""Business Logic Layer: GitHub Integration Service delegating persistence strictly to ProgressRepository."""
 
 import hashlib
 import hmac
@@ -10,12 +10,12 @@ from urllib.parse import urlencode
 
 import httpx
 from fastapi import HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
+from app.core.redis_client import cache
 from app.core.security import (
     create_access_token,
     decode_access_token,
@@ -24,6 +24,7 @@ from app.core.security import (
 )
 from app.models.base import utcnow
 from app.models.github import GitHubAccount, GitHubCommit, GitHubEvent, GitHubRepository
+from app.repositories.progress_repository import ProgressRepository
 from app.schemas.github import (
     GitHubAccountResponse,
     GitHubActivityResponse,
@@ -48,6 +49,7 @@ class GitHubService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.settings = get_settings()
+        self.progress_repo = ProgressRepository(db)
 
     def get_connect_url(self, user_id: uuid.UUID) -> GitHubConnectUrlResponse:
         if not self.settings.github_client_id or not self.settings.github_client_secret:
@@ -129,9 +131,7 @@ class GitHubService:
             gh_user = user_res.json()
 
         encrypted_token = encrypt_secret(access_token)
-        account = self.db.scalar(
-            select(GitHubAccount).where(GitHubAccount.user_id == user_id)
-        )
+        account = self.progress_repo.get_github_account(user_id)
         if account is None:
             account = GitHubAccount(
                 user_id=user_id,
@@ -143,7 +143,7 @@ class GitHubService:
                 scopes=token_data.get("scope", "read:user repo"),
                 last_synced_at=utcnow(),
             )
-            self.db.add(account)
+            self.progress_repo.add_entity(account)
         else:
             account.github_user_id = str(gh_user["id"])
             account.username = gh_user["login"]
@@ -159,17 +159,13 @@ class GitHubService:
         return GitHubAccountResponse.model_validate(account)
 
     def disconnect(self, user_id: uuid.UUID) -> None:
-        account = self.db.scalar(
-            select(GitHubAccount).where(GitHubAccount.user_id == user_id)
-        )
+        account = self.progress_repo.get_github_account(user_id)
         if account is not None:
-            self.db.delete(account)
+            self.progress_repo.delete_entity(account)
             self.db.commit()
 
     def sync_account(self, user_id: uuid.UUID) -> GitHubActivityResponse:
-        account = self.db.scalar(
-            select(GitHubAccount).where(GitHubAccount.user_id == user_id)
-        )
+        account = self.progress_repo.get_github_account(user_id)
         if account is None:
             raise HTTPException(status_code=404, detail="No GitHub account connected.")
 
@@ -212,6 +208,7 @@ class GitHubService:
 
             account.last_synced_at = utcnow()
             self.db.commit()
+            cache.delete(f"dash_stats:{user_id}")
 
         return self.get_activity(user_id)
 
@@ -220,9 +217,7 @@ class GitHubService:
     ) -> None:
         existing = {
             r.full_name: r
-            for r in self.db.scalars(
-                select(GitHubRepository).where(GitHubRepository.account_id == account_id)
-            )
+            for r in self.progress_repo.list_github_repositories(user_id, account_id=account_id)
         }
         for item in repos_payload:
             full_name = item["full_name"]
@@ -233,7 +228,7 @@ class GitHubService:
             )
             repo = existing.get(full_name)
             if repo is None:
-                self.db.add(
+                self.progress_repo.add_entity(
                     GitHubRepository(
                         account_id=account_id,
                         user_id=user_id,
@@ -257,21 +252,14 @@ class GitHubService:
         self, user_id: uuid.UUID, events_payload: List[Dict[str, Any]]
     ) -> None:
         repos_by_name = {
-            r.full_name: r
-            for r in self.db.scalars(
-                select(GitHubRepository).where(GitHubRepository.user_id == user_id)
-            )
+            r.full_name: r for r in self.progress_repo.list_github_repositories(user_id)
         }
-        existing_events = set(
-            self.db.scalars(
-                select(GitHubEvent.external_event_id).where(GitHubEvent.user_id == user_id)
-            )
-        )
-        existing_shas = set(
-            self.db.scalars(
-                select(GitHubCommit.sha).where(GitHubCommit.user_id == user_id)
-            )
-        )
+        existing_events = {
+            e.external_event_id for e in self.progress_repo.list_github_events(user_id)
+        }
+        existing_shas = {
+            c.sha for c in self.progress_repo.list_github_commits(user_id)
+        }
 
         for ev in events_payload:
             if ev.get("type") != "PushEvent":
@@ -296,7 +284,7 @@ class GitHubService:
                     occurred_at=occurred_at,
                     linked_project_id=repo_obj.linked_project_id if repo_obj else None,
                 )
-                self.db.add(event_row)
+                self.progress_repo.add_entity(event_row)
                 self.db.flush()
                 existing_events.add(ext_id)
             else:
@@ -306,7 +294,7 @@ class GitHubService:
                 sha = c.get("sha")
                 if not sha or sha in existing_shas:
                     continue
-                self.db.add(
+                self.progress_repo.add_entity(
                     GitHubCommit(
                         user_id=user_id,
                         repository_id=repo_obj.id if repo_obj else None,
@@ -348,20 +336,12 @@ class GitHubService:
         if not sender_login:
             return {"status": "ignored", "reason": "No sender login"}
 
-        account = self.db.scalar(
-            select(GitHubAccount).where(GitHubAccount.username == sender_login)
-        )
+        account = self.progress_repo.get_github_account_by_username(sender_login)
         if account is None:
             return {"status": "ignored", "reason": "Unknown GitHub account"}
 
         ext_id = f"wh-{delivery_id or payload.get('after', uuid.uuid4().hex)}"
-        existing_event = self.db.scalar(
-            select(GitHubEvent.id).where(
-                GitHubEvent.user_id == account.user_id,
-                GitHubEvent.external_event_id == ext_id,
-            )
-        )
-        if existing_event is not None:
+        if self.progress_repo.find_github_event_id(account.user_id, ext_id) is not None:
             return {"status": "duplicate", "delivery_id": ext_id}
 
         repo_name = payload.get("repository", {}).get("full_name", "")
@@ -375,7 +355,7 @@ class GitHubService:
             commit_count=max(1, len(commits)),
             occurred_at=now,
         )
-        self.db.add(ev)
+        self.progress_repo.add_entity(ev)
         try:
             self.db.flush()
         except IntegrityError:
@@ -384,13 +364,8 @@ class GitHubService:
 
         for c in commits:
             sha = c.get("id") or uuid.uuid4().hex
-            exists = self.db.scalar(
-                select(GitHubCommit.id).where(
-                    GitHubCommit.user_id == account.user_id, GitHubCommit.sha == sha
-                )
-            )
-            if exists is None:
-                self.db.add(
+            if self.progress_repo.find_github_commit_id(account.user_id, sha) is None:
+                self.progress_repo.add_entity(
                     GitHubCommit(
                         user_id=account.user_id,
                         event_id=ev.id,
@@ -402,16 +377,11 @@ class GitHubService:
                     )
                 )
         self.db.commit()
+        cache.delete(f"dash_stats:{account.user_id}")
         return {"status": "recorded", "commits": len(commits), "delivery_id": ext_id}
 
     def list_repositories(self, user_id: uuid.UUID) -> List[GitHubRepositoryResponse]:
-        rows = list(
-            self.db.scalars(
-                select(GitHubRepository)
-                .where(GitHubRepository.user_id == user_id)
-                .order_by(GitHubRepository.last_pushed_at.desc().nulls_last())
-            )
-        )
+        rows = self.progress_repo.list_github_repositories(user_id)
         return [GitHubRepositoryResponse.model_validate(r) for r in rows]
 
     def update_repository(
@@ -420,11 +390,7 @@ class GitHubService:
         repo_id: uuid.UUID,
         payload: GitHubRepositoryUpdateRequest,
     ) -> GitHubRepositoryResponse:
-        repo = self.db.scalar(
-            select(GitHubRepository).where(
-                GitHubRepository.id == repo_id, GitHubRepository.user_id == user_id
-            )
-        )
+        repo = self.progress_repo.get_github_repository(user_id, repo_id)
         if repo is None:
             raise HTTPException(status_code=404, detail="Repository not found.")
         if payload.is_tracked is not None:
@@ -451,7 +417,7 @@ class GitHubService:
             linked_project_id=payload.linked_project_id,
             linked_daily_task_id=payload.linked_daily_task_id,
         )
-        self.db.add(event)
+        self.progress_repo.add_entity(event)
         self.db.flush()
 
         commit = GitHubCommit(
@@ -465,19 +431,16 @@ class GitHubService:
             linked_project_id=payload.linked_project_id,
             linked_daily_task_id=payload.linked_daily_task_id,
         )
-        self.db.add(commit)
+        self.progress_repo.add_entity(commit)
         self.db.commit()
         self.db.refresh(commit)
+        cache.delete(f"dash_stats:{user_id}")
         return GitHubCommitResponse.model_validate(commit)
 
     def link_commit(
         self, user_id: uuid.UUID, commit_id: uuid.UUID, payload: GitHubLinkRequest
     ) -> GitHubCommitResponse:
-        commit = self.db.scalar(
-            select(GitHubCommit).where(
-                GitHubCommit.id == commit_id, GitHubCommit.user_id == user_id
-            )
-        )
+        commit = self.progress_repo.get_github_commit(user_id, commit_id)
         if commit is None:
             raise HTTPException(status_code=404, detail="Commit not found.")
         if payload.linked_project_id is not None:
@@ -489,33 +452,12 @@ class GitHubService:
         return GitHubCommitResponse.model_validate(commit)
 
     def get_activity(self, user_id: uuid.UUID, days: int = 90) -> GitHubActivityResponse:
-        account = self.db.scalar(
-            select(GitHubAccount).where(GitHubAccount.user_id == user_id)
-        )
+        account = self.progress_repo.get_github_account(user_id)
         tracked_repos_count = len(
-            list(
-                self.db.scalars(
-                    select(GitHubRepository.id).where(
-                        GitHubRepository.user_id == user_id,
-                        GitHubRepository.is_tracked == True,  # noqa: E712
-                    )
-                )
-            )
+            self.progress_repo.list_github_repositories(user_id, tracked_only=True)
         )
-        commits = list(
-            self.db.scalars(
-                select(GitHubCommit)
-                .where(GitHubCommit.user_id == user_id)
-                .order_by(GitHubCommit.committed_at.desc())
-            )
-        )
-        events = list(
-            self.db.scalars(
-                select(GitHubEvent)
-                .where(GitHubEvent.user_id == user_id)
-                .order_by(GitHubEvent.occurred_at.desc())
-            )
-        )
+        commits = self.progress_repo.list_github_commits(user_id)
+        events = self.progress_repo.list_github_events(user_id)
 
         today = get_user_local_date(self.db, user_id)
         daily_counts: Dict[date, int] = defaultdict(int)
@@ -532,7 +474,6 @@ class GitHubService:
             for offset in range(days - 1, -1, -1)
         ]
 
-        # Weekly stats (last 8 weeks)
         weekly_commits: Dict[date, int] = defaultdict(int)
         weekly_events: Dict[date, int] = defaultdict(int)
         for c in commits:
@@ -574,3 +515,6 @@ class GitHubService:
             recent_events=[GitHubEventResponse.model_validate(e) for e in events[:20]],
             recent_commits=[GitHubCommitResponse.model_validate(c) for c in commits[:25]],
         )
+
+
+GitHubIntegrationService = GitHubService

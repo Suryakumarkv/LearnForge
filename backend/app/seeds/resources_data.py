@@ -44,6 +44,12 @@ KNOWN_VALID_HOSTS = {
     "en.cppreference.com",
     "www.freertos.org",
     "www.techinterviewhandbook.org",
+    "docs.pydantic.dev",
+    "sqlbolt.com",
+    "docs.sqlalchemy.org",
+    "redis.io",
+    "docs.celeryq.dev",
+    "kafka.apache.org",
 }
 
 

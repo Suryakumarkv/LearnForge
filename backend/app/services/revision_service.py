@@ -1,17 +1,17 @@
-"""Spaced repetition revision service (Day 1, Day 3, Day 7, Day 14, Day 30)."""
+"""Business Logic Layer: Spaced Repetition Service delegating persistence to ProgressRepository, RoadmapRepository & DSARepository."""
 
 import uuid
 from datetime import timedelta
 from typing import Optional
 
 from fastapi import HTTPException
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.redis_client import cache
 from app.models.base import utcnow
-from app.models.dsa import DSAProblem
-from app.models.revision import RevisionSchedule
-from app.models.roadmap import Topic
+from app.repositories.dsa_repository import DSARepository
+from app.repositories.progress_repository import ProgressRepository
+from app.repositories.roadmap_repository import RoadmapRepository
 from app.schemas.planner import (
     RevisionCenterResponse,
     RevisionItemResponse,
@@ -23,19 +23,19 @@ SPACED_INTERVALS = [1, 3, 7, 14, 30]
 
 
 class RevisionService:
-    """Manages spaced repetition queues and adaptive interval progression."""
+    """Schedules and adapts spaced-repetition items across AI topics and Java DSA."""
 
     def __init__(self, db: Session) -> None:
         self.db = db
+        self.progress_repo = ProgressRepository(db)
+        self.roadmap_repo = RoadmapRepository(db)
+        self.dsa_repo = DSARepository(db)
 
     def get_revision_center(
         self, user_id: uuid.UUID, item_type: Optional[str] = None
     ) -> RevisionCenterResponse:
         today = get_user_local_date(self.db, user_id)
-        stmt = select(RevisionSchedule).where(RevisionSchedule.user_id == user_id)
-        if item_type:
-            stmt = stmt.where(RevisionSchedule.item_type == item_type)
-        items = list(self.db.scalars(stmt.order_by(RevisionSchedule.due_date.asc())))
+        items = self.progress_repo.list_revisions(user_id, item_type=item_type)
 
         due_today = []
         overdue = []
@@ -85,12 +85,7 @@ class RevisionService:
         revision_id: uuid.UUID,
         payload: RevisionReviewRequest,
     ) -> RevisionItemResponse:
-        item = self.db.scalar(
-            select(RevisionSchedule).where(
-                RevisionSchedule.id == revision_id,
-                RevisionSchedule.user_id == user_id,
-            )
-        )
+        item = self.progress_repo.get_revision_by_id(user_id, revision_id)
         if item is None:
             raise HTTPException(status_code=404, detail="Revision schedule not found.")
 
@@ -117,7 +112,9 @@ class RevisionService:
                 item.status = "Upcoming"
         elif payload.rating == "Moderate":
             item.success_count += 1
-            item.interval_days = SPACED_INTERVALS[min(item.stage_index, len(SPACED_INTERVALS) - 1)]
+            item.interval_days = SPACED_INTERVALS[
+                min(item.stage_index, len(SPACED_INTERVALS) - 1)
+            ]
             item.due_date = today + timedelta(days=item.interval_days)
             item.status = "Upcoming"
         else:  # Difficult
@@ -126,9 +123,8 @@ class RevisionService:
             item.due_date = today + timedelta(days=1)
             item.status = "Weak"
 
-        # Propagate revision metadata back to linked Topic or DSAProblem
         if item.topic_id is not None:
-            topic = self.db.scalar(select(Topic).where(Topic.id == item.topic_id))
+            topic = self.roadmap_repo.get_topic_plain(item.topic_id)
             if topic is not None:
                 topic.revision_status = (
                     "Mastered"
@@ -136,7 +132,7 @@ class RevisionService:
                     else f"Day {item.interval_days} ({payload.rating})"
                 )
         if item.dsa_problem_id is not None:
-            prob = self.db.scalar(select(DSAProblem).where(DSAProblem.id == item.dsa_problem_id))
+            prob = self.dsa_repo.get_problem_by_id(user_id, item.dsa_problem_id)
             if prob is not None:
                 prob.last_revision_at = now
                 if item.status == "Mastered":
@@ -148,4 +144,5 @@ class RevisionService:
 
         self.db.commit()
         self.db.refresh(item)
+        cache.delete(f"dash_stats:{user_id}")
         return RevisionItemResponse.model_validate(item)

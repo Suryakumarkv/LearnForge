@@ -8,13 +8,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routers import (
+    ai_learning,
     analytics,
     auth,
+    backend_roadmap,
     daily_plans,
     dashboard,
     dsa,
     github,
     internal,
+    job_tracker,
     notifications,
     phases,
     projects,
@@ -27,6 +30,7 @@ from app.api.routers import (
 )
 from app.core.config import get_settings
 from app.core.database import Base, check_database_connection, engine
+from app.core.exceptions import register_exception_handlers
 from app.core.logging import get_logger, setup_logging
 from app.core.rate_limit import check_rate_limit
 from app.core.redis_client import cache
@@ -97,13 +101,7 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
     return response
 
 
-@app.exception_handler(Exception)
-async def unhandled_exception_handler(request: Request, exc: Exception):
-    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
-    return JSONResponse(
-        status_code=500,
-        content={"detail": "Internal server error."},
-    )
+register_exception_handlers(app)
 
 
 @app.get("/health", tags=["Health"])
@@ -135,6 +133,7 @@ def health_check():
 
 
 app.include_router(auth.router)
+app.include_router(backend_roadmap.router)
 app.include_router(roadmaps.router)
 app.include_router(phases.router)
 app.include_router(topics.router)
@@ -150,3 +149,5 @@ app.include_router(dashboard.router)
 app.include_router(analytics.router)
 app.include_router(settings_router.router)
 app.include_router(internal.router)
+app.include_router(job_tracker.router)
+app.include_router(ai_learning.router)

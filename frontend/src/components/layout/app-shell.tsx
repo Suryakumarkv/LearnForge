@@ -29,6 +29,8 @@ import {
   Flame,
   Timer,
   Search,
+  Server,
+  LayoutGrid,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch, type AuthUser } from "@/lib/api";
@@ -41,8 +43,9 @@ export const NAV_GROUPS = [
   {
     label: "Command Center",
     items: [
-      { href: "/", label: "Overview", icon: LayoutDashboard },
+      { href: "/learnforge", label: "Overview", icon: LayoutDashboard },
       { href: "/today", label: "Today's Learning", icon: CalendarCheck },
+      { href: "/backend-roadmap", label: "6-Month Backend", icon: Server },
       { href: "/roadmap", label: "All Domain Roadmaps", icon: Map },
     ],
   },
@@ -223,7 +226,7 @@ export function AppShell({
         )}
       >
         <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-3.5">
-          <Link href="/" className="min-w-0 overflow-hidden">
+          <Link href="/learnforge" className="min-w-0 overflow-hidden">
             <BrandLogo size={28} showText={!sidebarCollapsed} />
           </Link>
           <button
@@ -239,7 +242,7 @@ export function AppShell({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="space-y-0.5">
               {!sidebarCollapsed && (
@@ -250,8 +253,8 @@ export function AppShell({
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const active =
-                  item.href === "/"
-                    ? pathname === "/"
+                  item.href === "/learnforge"
+                    ? pathname === "/learnforge"
                     : pathname.startsWith(item.href);
                 return (
                   <Link
@@ -298,6 +301,14 @@ export function AppShell({
               </div>
             </div>
           )}
+          <Link
+            href="/"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            title="Switch application in Engineering Workspace"
+          >
+            <LayoutGrid className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+            {!sidebarCollapsed && <span>Engineering Workspace</span>}
+          </Link>
           <button
             onClick={() => {
               logout();

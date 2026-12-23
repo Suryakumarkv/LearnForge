@@ -1,7 +1,20 @@
 """SQLAlchemy model registry."""
 
+from app.models.backend_roadmap import (
+    BackendMilestone,
+    BackendPlanConfig,
+    BackendSkillProgress,
+    DailyDeliverable,
+)
 from app.models.dsa import DSAAttempt, DSAProblem, DSAProblemSourceMapping
 from app.models.github import GitHubAccount, GitHubCommit, GitHubEvent, GitHubRepository
+from app.models.job_tracker import (
+    ApplicationStatusHistory,
+    Company,
+    CompanyPrepResource,
+    InterviewSchedule,
+    JobApplication,
+)
 from app.models.notification import Notification, ReminderRule
 from app.models.planner import DailyPlan, DailyTask, StudySession
 from app.models.project import Project, ProjectMilestone, ProjectTask
@@ -36,4 +49,13 @@ __all__ = [
     "GitHubCommit",
     "Notification",
     "ReminderRule",
+    "BackendPlanConfig",
+    "BackendMilestone",
+    "BackendSkillProgress",
+    "DailyDeliverable",
+    "Company",
+    "JobApplication",
+    "ApplicationStatusHistory",
+    "InterviewSchedule",
+    "CompanyPrepResource",
 ]

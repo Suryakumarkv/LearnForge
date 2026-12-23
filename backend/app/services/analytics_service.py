@@ -1,19 +1,15 @@
-"""Real-time Dashboard Overview & Analytics metrics computed strictly from DB records."""
+"""Business Logic Layer: Analytics Service delegating persistence to ProgressRepository & RoadmapRepository with optional Redis caching."""
 
 import uuid
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Set
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
-from app.models.dsa import DSAAttempt, DSAProblem
-from app.models.github import GitHubCommit, GitHubEvent
-from app.models.planner import DailyTask, StudySession
-from app.models.project import Project
-from app.models.revision import RevisionSchedule
-from app.models.roadmap import Roadmap, RoadmapPhase, Topic
+from app.core.redis_client import cache
+from app.repositories.progress_repository import ProgressRepository
+from app.repositories.roadmap_repository import RoadmapRepository
 from app.schemas.projects_analytics import (
     AnalyticsResponse,
     DashboardStatsResponse,
@@ -35,42 +31,32 @@ class AnalyticsService:
 
     def __init__(self, db: Session) -> None:
         self.db = db
+        self.progress_repo = ProgressRepository(db)
+        self.roadmap_repo = RoadmapRepository(db)
 
     def _ensure_seeded(self, user_id: uuid.UUID) -> None:
-        has_roadmap = self.db.scalar(
-            select(Roadmap.id).where(Roadmap.user_id == user_id).limit(1)
-        )
-        if has_roadmap is None:
+        if self.roadmap_repo.count_roadmaps(user_id) == 0:
             seed_user_workspace(self.db, user_id)
 
     def get_dashboard_stats(self, user_id: uuid.UUID) -> DashboardStatsResponse:
+        cache_key = f"dash_stats:{user_id}"
+        cached = cache.get_json(cache_key)
+        if isinstance(cached, dict):
+            return DashboardStatsResponse.model_validate(cached)
+
         self._ensure_seeded(user_id)
 
-        # AI Roadmap progress
-        topics = list(
-            self.db.scalars(
-                select(Topic)
-                .join(RoadmapPhase, Topic.phase_id == RoadmapPhase.id)
-                .join(Roadmap, RoadmapPhase.roadmap_id == Roadmap.id)
-                .where(Roadmap.user_id == user_id, Roadmap.domain_slug == "ai-engineering")
-            )
-        )
+        topics = self.progress_repo.list_domain_topics(user_id, "ai-engineering")
         total_topics = len(topics)
         completed_topics = sum(1 for t in topics if t.status == "Completed")
         ai_pct = round((completed_topics / total_topics) * 100, 1) if total_topics > 0 else 0.0
 
-        # DSA progress
-        problems = list(
-            self.db.scalars(select(DSAProblem).where(DSAProblem.user_id == user_id))
-        )
+        problems = self.progress_repo.list_dsa_problems(user_id)
         total_dsa = len(problems)
         solved_dsa = sum(1 for p in problems if p.status in SOLVED_STATUSES)
         dsa_pct = round((solved_dsa / total_dsa) * 100, 1) if total_dsa > 0 else 0.0
 
-        # Projects
-        projects = list(
-            self.db.scalars(select(Project).where(Project.user_id == user_id))
-        )
+        projects = self.progress_repo.list_projects(user_id)
         total_projects = len(projects)
         completed_projects = sum(1 for p in projects if p.status == "Completed")
         proj_pct = (
@@ -79,32 +65,20 @@ class AnalyticsService:
             else 0.0
         )
 
-        # Overall weighted progress (50% AI roadmap, 35% DSA, 15% Projects)
         overall = round(ai_pct * 0.5 + dsa_pct * 0.35 + proj_pct * 0.15, 1)
 
-        # Study hours (StudySessions + direct topic minutes if no overlapping session)
-        sessions = list(
-            self.db.scalars(
-                select(StudySession).where(
-                    StudySession.user_id == user_id,
-                    StudySession.is_active == False,  # noqa: E712
-                )
-            )
-        )
+        sessions = self.progress_repo.list_completed_study_sessions(user_id)
         session_minutes = sum(s.duration_minutes for s in sessions)
         topic_minutes = sum(t.actual_minutes_spent for t in topics)
         total_hours = round(max(session_minutes, topic_minutes) / 60.0, 1)
 
-        # GitHub contributions
-        commits = list(
-            self.db.scalars(select(GitHubCommit).where(GitHubCommit.user_id == user_id))
-        )
+        commits = self.progress_repo.list_github_commits(user_id)
         today = get_user_local_date(self.db, user_id)
         pushed_today = any(c.committed_at.date() == today for c in commits)
 
         streak = self._compute_streak(user_id, today)
 
-        return DashboardStatsResponse(
+        dto = DashboardStatsResponse(
             overall_progress=overall,
             ai_engineering_progress=ai_pct,
             java_dsa_progress=dsa_pct,
@@ -117,6 +91,8 @@ class AnalyticsService:
             projects_completed=completed_projects,
             total_projects=total_projects,
         )
+        cache.set_json(cache_key, dto.model_dump(), ttl_seconds=60)
+        return dto
 
     def get_analytics(self, user_id: uuid.UUID, range_days: int = 90) -> AnalyticsResponse:
         dash = self.get_dashboard_stats(user_id)
@@ -124,44 +100,12 @@ class AnalyticsService:
         cutoff = today - timedelta(days=range_days - 1)
         cutoff_dt = datetime.combine(cutoff, datetime.min.time(), tzinfo=timezone.utc)
 
-        sessions = list(
-            self.db.scalars(
-                select(StudySession).where(
-                    StudySession.user_id == user_id,
-                    StudySession.is_active == False,  # noqa: E712
-                    StudySession.started_at >= cutoff_dt,
-                )
-            )
-        )
-        attempts = list(
-            self.db.scalars(
-                select(DSAAttempt).where(
-                    DSAAttempt.user_id == user_id,
-                    DSAAttempt.created_at >= cutoff_dt,
-                )
-            )
-        )
-        commits = list(
-            self.db.scalars(
-                select(GitHubCommit).where(
-                    GitHubCommit.user_id == user_id,
-                    GitHubCommit.committed_at >= cutoff_dt,
-                )
-            )
-        )
-        events = list(
-            self.db.scalars(
-                select(GitHubEvent).where(
-                    GitHubEvent.user_id == user_id,
-                    GitHubEvent.occurred_at >= cutoff_dt,
-                )
-            )
-        )
-        problems = list(
-            self.db.scalars(select(DSAProblem).where(DSAProblem.user_id == user_id))
-        )
+        sessions = self.progress_repo.list_completed_study_sessions(user_id, since=cutoff_dt)
+        attempts = self.progress_repo.list_dsa_attempts(user_id, since=cutoff_dt)
+        commits = self.progress_repo.list_github_commits(user_id, since=cutoff_dt)
+        events = self.progress_repo.list_github_events(user_id, since=cutoff_dt)
+        problems = self.progress_repo.list_dsa_problems(user_id)
 
-        # Weekly & Monthly learning hours
         week_start = today - timedelta(days=6)
         month_start = today - timedelta(days=29)
         weekly_mins = sum(
@@ -171,7 +115,6 @@ class AnalyticsService:
             s.duration_minutes for s in sessions if s.started_at.date() >= month_start
         )
 
-        # Distribution AI vs DSA vs Project/Revision
         dist_mins: Dict[str, int] = defaultdict(int)
         for s in sessions:
             dist_mins[s.category] += s.duration_minutes
@@ -182,7 +125,6 @@ class AnalyticsService:
             {"name": "Revision", "minutes": dist_mins.get("revision", 0)},
         ]
 
-        # Weekly study hours chart (up to 12 weeks)
         num_weeks = max(2, min(12, range_days // 7))
         cur_wk = today - timedelta(days=today.weekday())
         wk_cat: Dict[date, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
@@ -210,7 +152,6 @@ class AnalyticsService:
                 )
             )
 
-        # Monthly activity (last 6 months)
         m_mins: Dict[str, int] = defaultdict(int)
         m_solved: Dict[str, int] = defaultdict(int)
         m_commits: Dict[str, int] = defaultdict(int)
@@ -238,7 +179,6 @@ class AnalyticsService:
             for ym in months_ordered
         ]
 
-        # DSA weekly trend
         wk_dsa: Dict[date, int] = defaultdict(int)
         for a in attempts:
             if a.outcome in {"Solved", "Re-solved"}:
@@ -252,7 +192,6 @@ class AnalyticsService:
             for w in range(num_weeks - 1, -1, -1)
         ]
 
-        # Daily Heatmap
         day_mins: Dict[date, int] = defaultdict(int)
         day_probs: Dict[date, int] = defaultdict(int)
         day_commits: Dict[date, int] = defaultdict(int)
@@ -286,40 +225,24 @@ class AnalyticsService:
 
         consistency_score = round((active_days / max(1, range_days)) * 100, 1)
 
-        # Roadmap phase breakdown
-        roadmap = self.db.scalar(
-            select(Roadmap).where(
-                Roadmap.user_id == user_id,
-                Roadmap.domain_slug == "ai-engineering",
-            )
-        )
+        phases = self.progress_repo.list_phases_with_topics(user_id, "ai-engineering")
         roadmap_completion = []
-        if roadmap is not None:
-            phases = list(
-                self.db.scalars(
-                    select(RoadmapPhase)
-                    .where(RoadmapPhase.roadmap_id == roadmap.id)
-                    .options(selectinload(RoadmapPhase.topics))
-                    .order_by(RoadmapPhase.phase_number.asc())
+        for ph in phases:
+            ph_topics = ph.topics
+            ph_done = sum(1 for t in ph_topics if t.status == "Completed")
+            ph_total = len(ph_topics)
+            roadmap_completion.append(
+                PhaseCompletionItem(
+                    phase_number=ph.phase_number,
+                    title=ph.title,
+                    completed=ph_done,
+                    total=ph_total,
+                    percentage=round((ph_done / ph_total) * 100, 1)
+                    if ph_total > 0
+                    else 0.0,
                 )
             )
-            for ph in phases:
-                ph_topics = ph.topics
-                ph_done = sum(1 for t in ph_topics if t.status == "Completed")
-                ph_total = len(ph_topics)
-                roadmap_completion.append(
-                    PhaseCompletionItem(
-                        phase_number=ph.phase_number,
-                        title=ph.title,
-                        completed=ph_done,
-                        total=ph_total,
-                        percentage=round((ph_done / ph_total) * 100, 1)
-                        if ph_total > 0
-                        else 0.0,
-                    )
-                )
 
-        # Topic strengths (top 8 DSA topics by problem count)
         t_tot: Dict[str, int] = defaultdict(int)
         t_sol: Dict[str, int] = defaultdict(int)
         for p in problems:
@@ -336,12 +259,7 @@ class AnalyticsService:
             for topic, tot in sorted(t_tot.items())
         ]
 
-        # Revision success rate
-        revs = list(
-            self.db.scalars(
-                select(RevisionSchedule).where(RevisionSchedule.user_id == user_id)
-            )
-        )
+        revs = self.progress_repo.list_revisions(user_id)
         tot_rev = sum(r.review_count for r in revs)
         succ_rev = sum(r.success_count for r in revs)
         rev_rate = round((succ_rev / tot_rev) * 100, 1) if tot_rev > 0 else 0.0
@@ -380,26 +298,14 @@ class AnalyticsService:
 
     def _compute_streak(self, user_id: uuid.UUID, today: date) -> int:
         active_dates: Set[date] = set()
-        for s in self.db.scalars(
-            select(StudySession).where(
-                StudySession.user_id == user_id, StudySession.is_active == False  # noqa: E712
-            )
-        ):
+        for s in self.progress_repo.list_completed_study_sessions(user_id):
             active_dates.add(s.started_at.date())
-        for a in self.db.scalars(
-            select(DSAAttempt).where(DSAAttempt.user_id == user_id)
-        ):
+        for a in self.progress_repo.list_dsa_attempts(user_id):
             active_dates.add(a.created_at.date())
-        for t in self.db.scalars(
-            select(DailyTask).where(
-                DailyTask.user_id == user_id, DailyTask.is_completed == True  # noqa: E712
-            )
-        ):
+        for t in self.progress_repo.list_completed_daily_tasks(user_id):
             if t.completed_at:
                 active_dates.add(t.completed_at.date())
-        for c in self.db.scalars(
-            select(GitHubCommit).where(GitHubCommit.user_id == user_id)
-        ):
+        for c in self.progress_repo.list_github_commits(user_id):
             active_dates.add(c.committed_at.date())
 
         streak = 0

@@ -17,6 +17,7 @@ import {
   Timer,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
+import { DailyDeliverablesPanel } from "@/components/deliverables/daily-deliverables-panel";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -410,6 +411,9 @@ export default function TodaysLearningPage() {
               </CardContent>
             </Card>
           </div>
+
+          {/* 6-Month Backend Engineering Daily Deliverables */}
+          <DailyDeliverablesPanel showRoadmapLink />
 
           {/* Sessions + Daily Checklist */}
           <div className="grid gap-4 lg:grid-cols-12">

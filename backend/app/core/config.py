@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     cron_secret: str = ""
     auto_seed_on_user_init: bool = True
 
+    ai_provider_api_url: str = ""
+    ai_provider_api_key: str = ""
+    ai_provider_model: str = "gpt-4o-mini"
+
     @field_validator("backend_cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: object) -> List[str]:

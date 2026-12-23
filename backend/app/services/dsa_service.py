@@ -1,4 +1,4 @@
-"""Service layer for Unified Java DSA tracking, deduplication, attempts, and stats."""
+"""Business Logic Layer: DSA Progress Service delegating persistence strictly to DSARepository & ProgressRepository."""
 
 import random
 import uuid
@@ -6,12 +6,14 @@ from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
+from app.core.redis_client import cache
 from app.models.base import utcnow
-from app.models.dsa import DSAAttempt, DSAProblem, DSAProblemSourceMapping
+from app.models.dsa import DSAAttempt, DSAProblem
 from app.models.revision import RevisionSchedule
+from app.repositories.dsa_repository import DSARepository
+from app.repositories.progress_repository import ProgressRepository
 from app.schemas.dsa import (
     DSAAttemptResponse,
     DSADifficultyStat,
@@ -37,13 +39,16 @@ class DSAService:
 
     def __init__(self, db: Session) -> None:
         self.db = db
+        self.repo = DSARepository(db)
+        self.progress_repo = ProgressRepository(db)
 
     def _ensure_seeded(self, user_id: uuid.UUID) -> None:
-        first = self.db.scalar(
-            select(DSAProblem.id).where(DSAProblem.user_id == user_id).limit(1)
-        )
-        if first is None:
+        if not self.repo.has_problems(user_id):
             seed_dsa_problems(self.db, user_id)
+
+    def _invalidate_caches(self, user_id: uuid.UUID) -> None:
+        cache.delete(f"dash_stats:{user_id}")
+        cache.delete(f"dsa_stats:{user_id}")
 
     def list_problems(
         self,
@@ -57,50 +62,25 @@ class DSAService:
         last_attempted_after: Optional[date] = None,
     ) -> List[DSAProblemResponse]:
         self._ensure_seeded(user_id)
-        stmt = (
-            select(DSAProblem)
-            .where(DSAProblem.user_id == user_id)
-            .options(
-                selectinload(DSAProblem.source_mappings),
-                selectinload(DSAProblem.attempts),
-            )
+        after_dt = (
+            datetime.combine(last_attempted_after, datetime.min.time())
+            if last_attempted_after is not None
+            else None
         )
-        if topic:
-            stmt = stmt.where(DSAProblem.topic == topic)
-        if difficulty:
-            stmt = stmt.where(DSAProblem.difficulty == difficulty)
-        if status:
-            stmt = stmt.where(DSAProblem.status == status)
-        if needs_url_verification is not None:
-            stmt = stmt.where(DSAProblem.needs_url_verification == needs_url_verification)
-        if search:
-            like = f"%{search.strip()}%"
-            stmt = stmt.where(
-                DSAProblem.title.ilike(like)
-                | DSAProblem.topic.ilike(like)
-                | DSAProblem.subtopic.ilike(like)
-            )
-        if last_attempted_after is not None:
-            dt = datetime.combine(last_attempted_after, datetime.min.time())
-            stmt = stmt.where(DSAProblem.last_attempted_at >= dt)
-        if source_sheet:
-            stmt = stmt.join(DSAProblemSourceMapping).where(
-                DSAProblemSourceMapping.source_sheet == source_sheet
-            )
-
-        stmt = stmt.order_by(DSAProblem.topic.asc(), DSAProblem.leetcode_number.asc().nulls_last(), DSAProblem.title.asc())
-        problems = list(self.db.scalars(stmt).unique())
+        problems = self.repo.list_problems(
+            user_id,
+            topic=topic,
+            difficulty=difficulty,
+            source_sheet=source_sheet,
+            status=status,
+            search=search,
+            needs_url_verification=needs_url_verification,
+            last_attempted_after_dt=after_dt,
+        )
         return [DSAProblemResponse.model_validate(p) for p in problems]
 
     def get_problem(self, user_id: uuid.UUID, problem_id: uuid.UUID) -> DSAProblemResponse:
-        problem = self.db.scalar(
-            select(DSAProblem)
-            .where(DSAProblem.id == problem_id, DSAProblem.user_id == user_id)
-            .options(
-                selectinload(DSAProblem.source_mappings),
-                selectinload(DSAProblem.attempts),
-            )
-        )
+        problem = self.repo.get_problem_by_id(user_id, problem_id)
         if problem is None:
             raise HTTPException(status_code=404, detail="DSA problem not found.")
         return DSAProblemResponse.model_validate(problem)
@@ -111,31 +91,25 @@ class DSAService:
         problem_id: uuid.UUID,
         payload: DSASolveRequest,
     ) -> DSAProblemResponse:
-        problem = self.db.scalar(
-            select(DSAProblem)
-            .where(DSAProblem.id == problem_id, DSAProblem.user_id == user_id)
-            .options(
-                selectinload(DSAProblem.source_mappings),
-                selectinload(DSAProblem.attempts),
-            )
-        )
+        problem = self.repo.get_problem_by_id(user_id, problem_id)
         if problem is None:
             raise HTTPException(status_code=404, detail="DSA problem not found.")
 
         now = utcnow()
-        attempt = DSAAttempt(
-            problem_id=problem.id,
-            user_id=user_id,
-            language=payload.language,
-            outcome=payload.outcome,
-            time_taken_minutes=payload.time_taken_minutes,
-            time_complexity=payload.time_complexity,
-            space_complexity=payload.space_complexity,
-            solution_explanation=payload.solution_explanation,
-            code_snippet=payload.code_snippet,
-            confidence_score=payload.confidence_score,
+        self.repo.add_attempt(
+            DSAAttempt(
+                problem_id=problem.id,
+                user_id=user_id,
+                language=payload.language,
+                outcome=payload.outcome,
+                time_taken_minutes=payload.time_taken_minutes,
+                time_complexity=payload.time_complexity,
+                space_complexity=payload.space_complexity,
+                solution_explanation=payload.solution_explanation,
+                code_snippet=payload.code_snippet,
+                confidence_score=payload.confidence_score,
+            )
         )
-        self.db.add(attempt)
 
         problem.attempt_count += 1
         problem.last_attempted_at = now
@@ -165,6 +139,7 @@ class DSAService:
                 problem.status = "Attempted"
 
         self.db.commit()
+        self._invalidate_caches(user_id)
         return self.get_problem(user_id, problem.id)
 
     def update_problem(
@@ -173,11 +148,7 @@ class DSAService:
         problem_id: uuid.UUID,
         payload: DSAProblemUpdateRequest,
     ) -> DSAProblemResponse:
-        problem = self.db.scalar(
-            select(DSAProblem)
-            .where(DSAProblem.id == problem_id, DSAProblem.user_id == user_id)
-            .options(selectinload(DSAProblem.source_mappings))
-        )
+        problem = self.repo.get_problem_by_id(user_id, problem_id)
         if problem is None:
             raise HTTPException(status_code=404, detail="DSA problem not found.")
 
@@ -208,33 +179,24 @@ class DSAService:
             problem.needs_url_verification = payload.needs_url_verification
 
         self.db.commit()
+        self._invalidate_caches(user_id)
         return self.get_problem(user_id, problem.id)
 
     def list_attempts(self, user_id: uuid.UUID, limit: int = 50) -> List[DSAAttemptResponse]:
-        stmt = (
-            select(DSAAttempt)
-            .where(DSAAttempt.user_id == user_id)
-            .order_by(DSAAttempt.created_at.desc())
-            .limit(limit)
-        )
-        return [DSAAttemptResponse.model_validate(a) for a in self.db.scalars(stmt)]
+        return [
+            DSAAttemptResponse.model_validate(a)
+            for a in self.repo.list_attempts(user_id, limit=limit)
+        ]
 
     def get_stats(self, user_id: uuid.UUID) -> DSAStatsResponse:
         self._ensure_seeded(user_id)
-        problems = list(
-            self.db.scalars(
-                select(DSAProblem)
-                .where(DSAProblem.user_id == user_id)
-                .options(selectinload(DSAProblem.source_mappings))
-            )
-        )
+        problems = self.repo.list_all_with_mappings(user_id)
 
         total = len(problems)
         solved = sum(1 for p in problems if p.status in SOLVED_STATUSES)
         total_attempts = sum(p.attempt_count for p in problems)
         needs_verify = sum(1 for p in problems if p.needs_url_verification)
 
-        # Sheet stats (independent tracking)
         sheet_meta = {"striver_a2z": "Striver A2Z", "neetcode_150": "NeetCode 150"}
         sheet_totals: Dict[str, int] = {k: 0 for k in sheet_meta}
         sheet_solved: Dict[str, int] = {k: 0 for k in sheet_meta}
@@ -259,7 +221,6 @@ class DSAService:
             for key, label in sheet_meta.items()
         ]
 
-        # Topic-wise across all 26 topics
         topic_totals: Dict[str, int] = {t: 0 for t in DSA_TOPICS}
         topic_solved: Dict[str, int] = {t: 0 for t in DSA_TOPICS}
         for p in problems:
@@ -281,7 +242,6 @@ class DSAService:
             for t in DSA_TOPICS
         ]
 
-        # Difficulty-wise
         difficulties = []
         for diff in ("Easy", "Medium", "Hard"):
             d_total = sum(1 for p in problems if p.difficulty == diff)
@@ -317,16 +277,9 @@ class DSAService:
         unsolved_only: bool = True,
     ) -> DSAProblemResponse:
         self._ensure_seeded(user_id)
-        stmt = (
-            select(DSAProblem)
-            .where(DSAProblem.user_id == user_id)
-            .options(selectinload(DSAProblem.source_mappings))
+        candidates = self.repo.list_problems(
+            user_id, topic=topic, difficulty=difficulty
         )
-        if topic:
-            stmt = stmt.where(DSAProblem.topic == topic)
-        if difficulty:
-            stmt = stmt.where(DSAProblem.difficulty == difficulty)
-        candidates = list(self.db.scalars(stmt))
         if unsolved_only:
             unsolved = [p for p in candidates if p.status not in SOLVED_STATUSES]
             if unsolved:
@@ -337,13 +290,7 @@ class DSAService:
 
     def generate_mock_interview(self, user_id: uuid.UUID) -> MockInterviewResponse:
         self._ensure_seeded(user_id)
-        all_problems = list(
-            self.db.scalars(
-                select(DSAProblem)
-                .where(DSAProblem.user_id == user_id)
-                .options(selectinload(DSAProblem.source_mappings))
-            )
-        )
+        all_problems = self.repo.list_all_with_mappings(user_id)
         if not all_problems:
             raise HTTPException(status_code=404, detail="No DSA problems available.")
 
@@ -374,6 +321,7 @@ class DSAService:
     ) -> DSAImportResponse:
         records = [item.model_dump() for item in items]
         created, deduped, mappings = import_dsa_records(self.db, user_id, records)
+        self._invalidate_caches(user_id)
         return DSAImportResponse(
             created_problems=created,
             deduplicated_existing=deduped,
@@ -381,14 +329,9 @@ class DSAService:
         )
 
     def _ensure_dsa_revision(self, user_id: uuid.UUID, problem: DSAProblem) -> None:
-        existing = self.db.scalar(
-            select(RevisionSchedule).where(
-                RevisionSchedule.user_id == user_id,
-                RevisionSchedule.dsa_problem_id == problem.id,
-            )
-        )
+        existing = self.progress_repo.get_revision_for_problem(user_id, problem.id)
         if existing is None:
-            self.db.add(
+            self.progress_repo.add_revision(
                 RevisionSchedule(
                     user_id=user_id,
                     item_type="dsa",
@@ -400,3 +343,6 @@ class DSAService:
                     status="Upcoming",
                 )
             )
+
+
+DSAProgressService = DSAService
