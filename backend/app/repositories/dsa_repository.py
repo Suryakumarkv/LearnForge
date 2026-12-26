@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -130,3 +130,30 @@ class DSARepository:
                 .limit(limit)
             )
         )
+
+    def get_problem_by_slug(
+        self, user_id: uuid.UUID, canonical_slug: str
+    ) -> Optional[DSAProblem]:
+        return self.db.scalar(
+            select(DSAProblem)
+            .where(
+                DSAProblem.user_id == user_id,
+                DSAProblem.canonical_slug == canonical_slug,
+            )
+            .options(
+                selectinload(DSAProblem.source_mappings),
+                selectinload(DSAProblem.attempts),
+            )
+        )
+
+    def list_problems_by_slug_map(self, user_id: uuid.UUID) -> Dict[str, DSAProblem]:
+        rows = list(
+            self.db.scalars(
+                select(DSAProblem).where(DSAProblem.user_id == user_id)
+            )
+        )
+        return {row.canonical_slug: row for row in rows}
+
+    def add_problem(self, problem: DSAProblem) -> DSAProblem:
+        self.db.add(problem)
+        return problem

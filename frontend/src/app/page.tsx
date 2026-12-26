@@ -184,6 +184,7 @@ export default function EngineeringWorkspaceLauncher() {
               <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Today&apos;s Study Plan</span>
               <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">6-Month Backend Roadmap</span>
               <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Coding Practice (DSA)</span>
+              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">470+ Company LeetCode</span>
               <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Projects &amp; GitHub</span>
               <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Revision Reminders</span>
             </div>
@@ -276,6 +277,12 @@ export default function EngineeringWorkspaceLauncher() {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-indigo-500/40"
               >
                 Practice Coding Problems <ArrowRight className="h-3 w-3" />
+              </Link>
+              <Link
+                href="/company-questions"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-indigo-500/40"
+              >
+                Company-Wise LeetCode (470+) <ArrowRight className="h-3 w-3" />
               </Link>
               <Link
                 href="/job-tracker/applications"

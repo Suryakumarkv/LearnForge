@@ -23,6 +23,7 @@ from app.schemas.roadmap import (
     ResourceResponse,
     ResourceUpdateRequest,
     RoadmapResponse,
+    TopicCreateRequest,
     TopicResponse,
     TopicUpdateRequest,
 )
@@ -43,14 +44,19 @@ class RoadmapService:
     def _ensure_seeded(self, user_id: uuid.UUID) -> None:
         existing_count = self.repo.count_roadmaps(user_id)
         has_legacy = self.repo.has_legacy_channel_resources(user_id)
-        if not existing_count or existing_count < (1 + len(DOMAIN_ROADMAPS)) or has_legacy:
+        has_dups = self.repo.has_duplicate_roadmaps_or_resources(user_id)
+        if not existing_count or existing_count < (1 + len(DOMAIN_ROADMAPS)) or has_legacy or has_dups:
             seed_roadmap_and_resources(self.db, user_id)
 
     def list_domain_roadmaps(self, user_id: uuid.UUID) -> List[DomainRoadmapSummary]:
         self._ensure_seeded(user_id)
         roadmaps = self.repo.list_roadmaps_with_topics(user_id)
         summaries: List[DomainRoadmapSummary] = []
+        seen_slugs = set()
         for rm in roadmaps:
+            if rm.domain_slug in seen_slugs:
+                continue
+            seen_slugs.add(rm.domain_slug)
             total = 0
             completed = 0
             for ph in rm.phases:
@@ -167,6 +173,47 @@ class RoadmapService:
         self.db.refresh(topic)
         cache.delete(f"dash_stats:{user_id}")
         return TopicResponse.model_validate(topic)
+
+    def create_topic(
+        self, user_id: uuid.UUID, payload: TopicCreateRequest
+    ) -> TopicResponse:
+        phase = self.repo.get_phase_by_id(user_id, payload.phase_id)
+        if phase is None:
+            raise HTTPException(status_code=404, detail="Roadmap phase not found.")
+        modules_sorted = sorted(phase.modules, key=lambda m: m.order_index)
+        if not modules_sorted:
+            raise HTTPException(status_code=400, detail="Phase has no modules.")
+        target_mod = next(
+            (m for m in modules_sorted if m.id == payload.module_id),
+            modules_sorted[0],
+        )
+        next_order = max((t.order_index for t in target_mod.topics), default=-1) + 1
+        topic = Topic(
+            phase_id=phase.id,
+            module_id=target_mod.id,
+            title=payload.title.strip(),
+            description=payload.description.strip(),
+            difficulty=payload.difficulty,
+            estimated_minutes=payload.estimated_minutes,
+            prerequisites=[],
+            practice_tasks=[payload.practice_task.strip()] if payload.practice_task.strip() else [],
+            project_assignment="",
+            status="Not Started",
+            order_index=next_order,
+        )
+        self.repo.add_topic(topic)
+        self.db.commit()
+        self.db.refresh(topic)
+        cache.delete(f"dash_stats:{user_id}")
+        return TopicResponse.model_validate(topic)
+
+    def delete_topic(self, user_id: uuid.UUID, topic_id: uuid.UUID) -> None:
+        topic = self.repo.get_topic_by_id(user_id, topic_id)
+        if topic is None:
+            raise HTTPException(status_code=404, detail="Topic not found.")
+        self.repo.delete_topic(topic)
+        self.db.commit()
+        cache.delete(f"dash_stats:{user_id}")
 
     def toggle_subtopic(
         self,

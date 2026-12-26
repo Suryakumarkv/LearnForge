@@ -795,3 +795,47 @@ export interface JobAnalytics {
   company_distribution: Array<{ company_name: string; count: number }>;
   upcoming_interviews: InterviewItem[];
 }
+
+export interface CompanySummaryItem {
+  slug: string;
+  name: string;
+  total_questions: number;
+  easy_count: number;
+  medium_count: number;
+  hard_count: number;
+  solved_count: number;
+  count_30d: number;
+  count_3m: number;
+  count_6m: number;
+  count_more_than_6m: number;
+}
+
+export interface CompanyDirectoryResponse {
+  total_companies: number;
+  filtered_companies: number;
+  total_unique_problems: number;
+  items: CompanySummaryItem[];
+}
+
+export interface CompanyQuestionItem {
+  slug: string;
+  title: string;
+  leetcode_url: string;
+  difficulty: "Easy" | "Medium" | "Hard" | string;
+  frequency: number;
+  acceptance_rate: number;
+  topics: string[];
+  timeframes: string[];
+  status: string;
+  dsa_problem_id: string | null;
+  preferred_language: string;
+  attempt_count: number;
+  youtube_url: string;
+}
+
+export interface CompanyQuestionsResponse {
+  company: CompanySummaryItem;
+  total_matching: number;
+  available_topics: string[];
+  questions: CompanyQuestionItem[];
+}

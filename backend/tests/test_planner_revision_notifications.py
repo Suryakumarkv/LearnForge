@@ -153,3 +153,42 @@ async def test_spaced_repetition_and_reminders(client: httpx.AsyncClient):
     reeval = await client.post("/api/notifications/evaluate-reminders", headers=headers)
     assert reeval.status_code == 200
     assert reeval.json() == []
+
+
+@pytest.mark.asyncio
+async def test_dynamic_domain_switch_and_custom_topic(client: httpx.AsyncClient):
+    token = await _register(client, "dynamic_study@learnforge.dev")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Ensure roadmap seeded and get phase id from system-design
+    sd_res = await client.get("/api/roadmaps?domain=system-design", headers=headers)
+    assert sd_res.status_code == 200
+    phase_id = sd_res.json()["phases"][0]["id"]
+
+    # Add a custom topic dynamically to System Design roadmap
+    add_res = await client.post(
+        "/api/topics",
+        json={
+            "phase_id": phase_id,
+            "title": "Consistent Hashing Deep Dive",
+            "description": "Virtual nodes and ring partitioning",
+            "difficulty": "Intermediate",
+            "estimated_minutes": 45,
+            "practice_task": "Implement consistent hash ring in Python",
+        },
+        headers=headers,
+    )
+    assert add_res.status_code == 201
+    custom_topic_id = add_res.json()["id"]
+
+    # Switch active study roadmap domain dynamically and refresh daily plan
+    switch_res = await client.post(
+        "/api/daily-plans/switch-domain?domain=system-design", headers=headers
+    )
+    assert switch_res.status_code == 200
+    me_res = await client.get("/api/auth/me", headers=headers)
+    assert me_res.json()["preferences"]["active_domain_slug"] == "system-design"
+
+    # Delete the custom topic cleanly
+    del_res = await client.delete(f"/api/topics/{custom_topic_id}", headers=headers)
+    assert del_res.status_code == 204

@@ -12,6 +12,7 @@ from app.api.routers import (
     analytics,
     auth,
     backend_roadmap,
+    company_leetcode,
     daily_plans,
     dashboard,
     dsa,
@@ -151,3 +152,4 @@ app.include_router(settings_router.router)
 app.include_router(internal.router)
 app.include_router(job_tracker.router)
 app.include_router(ai_learning.router)
+app.include_router(company_leetcode.router)

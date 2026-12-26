@@ -14,21 +14,34 @@ import {
   ExternalLink,
   PlayCircle,
   BookOpen,
+  Plus,
+  Trash2,
+  Star,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DomainIcon } from "@/components/ui/domain-icon";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api";
 import { formatMinutes } from "@/lib/utils";
+import { useUIStore } from "@/stores/ui-store";
 import type { DomainRoadmapSummary, LearningResource, Roadmap, TopicStatus } from "@/lib/types";
 
 export default function RoadmapPage() {
   const queryClient = useQueryClient();
-  const [selectedDomain, setSelectedDomain] = useState<string>("ai-engineering");
+  const user = useUIStore((s) => s.user);
+  const activeTrackSlug = user?.preferences?.active_domain_slug || "ai-engineering";
+
+  const [pickedDomain, setPickedDomain] = useState<string | null>(null);
+  const selectedDomain = pickedDomain ?? activeTrackSlug;
   const [expandedPhase, setExpandedPhase] = useState<number | null>(1);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [addingPhaseId, setAddingPhaseId] = useState<string | null>(null);
+  const [customTopicTitle, setCustomTopicTitle] = useState("");
+  const [customTopicMins, setCustomTopicMins] = useState("45");
+  const [showResourcesPhaseId, setShowResourcesPhaseId] = useState<string | null>(null);
 
   const { data: domains = [] } = useQuery({
     queryKey: ["roadmap", "domains"],
@@ -57,20 +70,69 @@ export default function RoadmapPage() {
     },
   });
 
+  const setActiveTrackMutation = useMutation({
+    mutationFn: (domainSlug: string) =>
+      apiFetch(`/api/daily-plans/switch-domain?domain=${encodeURIComponent(domainSlug)}`, {
+        method: "POST",
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["daily-plan"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+
+  const addTopicMutation = useMutation({
+    mutationFn: ({ phaseId }: { phaseId: string }) =>
+      apiFetch("/api/topics", {
+        method: "POST",
+        body: JSON.stringify({
+          phase_id: phaseId,
+          title: customTopicTitle.trim(),
+          estimated_minutes: parseInt(customTopicMins, 10) || 45,
+          difficulty: "Intermediate",
+        }),
+      }),
+    onSuccess: () => {
+      setCustomTopicTitle("");
+      setAddingPhaseId(null);
+      queryClient.invalidateQueries({ queryKey: ["roadmap"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+
+  const deleteTopicMutation = useMutation({
+    mutationFn: (topicId: string) =>
+      apiFetch(`/api/topics/${topicId}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["roadmap"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+
   return (
     <AppShell
-      title="Engineering Roadmaps"
-      subtitle="10 complete interview-ready roadmaps with courses, YouTube tutorials, and capstone builds"
+      title="Study Roadmaps"
+      subtitle="Pick any roadmap as your active track and customize topics anytime"
       actions={
         <div className="flex items-center gap-2">
-          <Link href={`/resources?domain=${encodeURIComponent(selectedDomain)}`}>
-            <Button size="sm" variant="outline">
-              Domain Resources
+          {selectedDomain === activeTrackSlug ? (
+            <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-400">
+              <Star className="h-3.5 w-3.5" /> Active Focus Track
+            </span>
+          ) : (
+            <Button
+              size="sm"
+              onClick={() => setActiveTrackMutation.mutate(selectedDomain)}
+              disabled={setActiveTrackMutation.isPending}
+            >
+              <Star className="h-3.5 w-3.5" />
+              Set as My Active Track
             </Button>
-          </Link>
-          <Link href={`/ai-engineering?domain=${encodeURIComponent(selectedDomain)}`}>
+          )}
+          <Link href="/today">
             <Button size="sm" variant="secondary">
-              Open Topic Workbench
+              Study Now
             </Button>
           </Link>
         </div>
@@ -85,7 +147,7 @@ export default function RoadmapPage() {
               <button
                 key={dom.id}
                 onClick={() => {
-                  setSelectedDomain(dom.domain_slug);
+                  setPickedDomain(dom.domain_slug);
                   setExpandedPhase(1);
                 }}
                 className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-all cursor-pointer ${
@@ -220,31 +282,85 @@ export default function RoadmapPage() {
                         </div>
                       </div>
 
-                      {/* Course & YouTube Resources for Phase */}
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="inline-flex items-center gap-1 font-medium text-[var(--text-muted)] mr-1">
+                      {/* Collapsible Course & YouTube Resources + Add Custom Topic Trigger */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowResourcesPhaseId((prev) =>
+                              prev === phase.id ? null : phase.id
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                        >
                           <BookOpen className="h-3.5 w-3.5" />
-                          Resources:
-                        </span>
-                        {resources
-                          .filter((r) => r.phase_id === phase.id)
-                          .map((r) => (
-                            <a
-                              key={r.id}
-                              href={r.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              title={r.notes || r.title}
-                              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 px-2.5 py-1 text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-                            >
-                              {r.platform === "YouTube" && (
-                                <PlayCircle className="h-3 w-3 text-rose-400" />
-                              )}
-                              <span>{r.title}</span>
-                              <ExternalLink className="h-2.5 w-2.5 opacity-60" />
-                            </a>
-                          ))}
+                          <span>
+                            {showResourcesPhaseId === phase.id ? "Hide" : "Show"} Phase Resources (
+                            {resources.filter((r) => r.phase_id === phase.id).length})
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAddingPhaseId((prev) => (prev === phase.id ? null : phase.id))
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)]/40 cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5" /> Add Custom Topic
+                        </button>
                       </div>
+
+                      {addingPhaseId === phase.id && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (customTopicTitle.trim().length >= 2) {
+                              addTopicMutation.mutate({ phaseId: phase.id });
+                            }
+                          }}
+                          className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3"
+                        >
+                          <Input
+                            value={customTopicTitle}
+                            onChange={(e) => setCustomTopicTitle(e.target.value)}
+                            placeholder="New custom topic title..."
+                            className="flex-1 min-w-[200px]"
+                          />
+                          <Input
+                            type="number"
+                            value={customTopicMins}
+                            onChange={(e) => setCustomTopicMins(e.target.value)}
+                            className="w-24"
+                            placeholder="Mins"
+                          />
+                          <Button type="submit" size="sm" disabled={addTopicMutation.isPending}>
+                            Save Topic
+                          </Button>
+                        </form>
+                      )}
+
+                      {showResourcesPhaseId === phase.id && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          {resources
+                            .filter((r) => r.phase_id === phase.id)
+                            .map((r) => (
+                              <a
+                                key={r.id}
+                                href={r.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={r.notes || r.title}
+                                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 px-2.5 py-1 text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                              >
+                                {r.platform === "YouTube" && (
+                                  <PlayCircle className="h-3 w-3 text-rose-400" />
+                                )}
+                                <span>{r.title}</span>
+                                <ExternalLink className="h-2.5 w-2.5 opacity-60" />
+                              </a>
+                            ))}
+                        </div>
+                      )}
 
                       {phase.modules.map((mod) => {
                         const visibleTopics = mod.topics.filter(
@@ -345,6 +461,14 @@ export default function RoadmapPage() {
                                       </option>
                                       <option value="Blocked">Blocked</option>
                                     </select>
+                                    <button
+                                      type="button"
+                                      onClick={() => deleteTopicMutation.mutate(topic.id)}
+                                      className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-rose-400 cursor-pointer"
+                                      title="Remove topic"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
                                   </div>
                                 </div>
                               ))}

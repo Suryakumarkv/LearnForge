@@ -42,6 +42,9 @@ class TaskRepository:
             select(DailyTask).where(DailyTask.id == task_id, DailyTask.user_id == user_id)
         )
 
+    def delete_daily_task(self, task: DailyTask) -> None:
+        self.db.delete(task)
+
     # ---- Study Sessions ----
 
     def list_active_sessions(self, user_id: uuid.UUID) -> List[StudySession]:

@@ -200,3 +200,59 @@ async def test_resources_have_exact_playlists_and_upgrade_legacy_urls(
     assert "youtube.com/@" not in upgraded["url"]
     assert upgraded["is_bookmarked"] is True
     assert "STAR" in upgraded["notes"] or "Videos" in upgraded["notes"]
+
+
+@pytest.mark.asyncio
+async def test_duplicate_roadmaps_and_resources_self_heal(
+    client: httpx.AsyncClient, db_session
+):
+    from sqlalchemy import select
+    from app.models.resource import LearningResource
+    from app.models.roadmap import Roadmap
+    from app.models.user import User
+
+    token = await _register_and_token(client, "dedup_heal@learnforge.dev")
+    headers = {"Authorization": f"Bearer {token}"}
+    assert (await client.get("/api/roadmaps/domains", headers=headers)).status_code == 200
+
+    user = db_session.scalar(select(User).where(User.email == "dedup_heal@learnforge.dev"))
+    assert user is not None
+
+    # Inject duplicate backend-engineering roadmap + duplicate playlist rows
+    db_session.add(
+        Roadmap(
+            user_id=user.id,
+            domain_slug="backend-engineering",
+            title="Duplicate Backend Roadmap",
+            target_role="Backend Engineer",
+            description="Duplicate",
+            duration_months=6,
+        )
+    )
+    sample_res = db_session.scalar(
+        select(LearningResource).where(LearningResource.user_id == user.id)
+    )
+    assert sample_res is not None
+    db_session.add(
+        LearningResource(
+            user_id=user.id,
+            phase_id=sample_res.phase_id,
+            title=sample_res.title,
+            url=sample_res.url,
+            platform=sample_res.platform,
+            resource_type=sample_res.resource_type,
+        )
+    )
+    db_session.commit()
+
+    # Listing domains automatically heals duplicates down to 12 unique domains & unique resources
+    domains = (await client.get("/api/roadmaps/domains", headers=headers)).json()
+    assert len(domains) == 12
+    assert sum(1 for d in domains if d["domain_slug"] == "backend-engineering") == 1
+
+    res_items = (await client.get("/api/resources", headers=headers)).json()
+    matching = [
+        r for r in res_items if r["phase_id"] == (str(sample_res.phase_id) if sample_res.phase_id else None)
+        and r["url"].rstrip("/") == sample_res.url.rstrip("/")
+    ]
+    assert len(matching) == 1

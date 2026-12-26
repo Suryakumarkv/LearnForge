@@ -35,6 +35,25 @@ class RoadmapRepository:
             is not None
         )
 
+    def has_duplicate_roadmaps_or_resources(self, user_id: uuid.UUID) -> bool:
+        dup_rm = self.db.scalar(
+            select(Roadmap.id)
+            .where(Roadmap.user_id == user_id)
+            .group_by(Roadmap.domain_slug)
+            .having(func.count(Roadmap.id) > 1)
+            .limit(1)
+        )
+        if dup_rm is not None:
+            return True
+        dup_res = self.db.scalar(
+            select(LearningResource.id)
+            .where(LearningResource.user_id == user_id)
+            .group_by(LearningResource.phase_id, LearningResource.url)
+            .having(func.count(LearningResource.id) > 1)
+            .limit(1)
+        )
+        return dup_res is not None
+
     def list_roadmaps_with_topics(self, user_id: uuid.UUID) -> List[Roadmap]:
         return list(
             self.db.scalars(
@@ -197,3 +216,10 @@ class RoadmapRepository:
 
     def delete_resource(self, resource: LearningResource) -> None:
         self.db.delete(resource)
+
+    def add_topic(self, topic: Topic) -> Topic:
+        self.db.add(topic)
+        return topic
+
+    def delete_topic(self, topic: Topic) -> None:
+        self.db.delete(topic)

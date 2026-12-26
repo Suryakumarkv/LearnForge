@@ -4,7 +4,7 @@ import uuid
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -66,3 +66,24 @@ def update_daily_task(
 ) -> DailyTaskResponse:
     """Toggle task completion, log actual minutes, or adjust schedule."""
     return PlannerService(db).update_task(current_user.id, task_id, payload)
+
+
+@router.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_daily_task(
+    task_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Delete a daily study task."""
+    PlannerService(db).delete_task(current_user.id, task_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/switch-domain", response_model=DailyPlanResponse)
+def switch_active_roadmap_domain(
+    domain: str = Query(..., min_length=2, max_length=100),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DailyPlanResponse:
+    """Set the active study roadmap track and refresh uncompleted today tasks dynamically."""
+    return PlannerService(db).switch_active_domain_and_refresh_plan(current_user.id, domain)

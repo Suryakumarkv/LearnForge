@@ -1,10 +1,11 @@
 """Idempotent database seeders for All-Domain Roadmaps, Resources, DSA, Projects, and Reminders."""
 
+from collections import defaultdict
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.resource import LearningResource
 from app.models.roadmap import Module, Roadmap, RoadmapPhase, Subtopic, Topic
@@ -18,6 +19,94 @@ from app.seeds.resources_data import (
 from app.seeds.roadmap_data import ROADMAP_PHASES
 
 
+def _score_roadmap(rm: Roadmap) -> Tuple[int, int]:
+    """Rank duplicate roadmaps so we preserve the copy with the most user progress."""
+    progress = 0
+    for ph in rm.phases:
+        for mod in ph.modules:
+            for t in mod.topics:
+                if t.status != "Not Started" or t.actual_minutes_spent > 0 or t.personal_notes:
+                    progress += 1
+    return (progress, len(rm.phases))
+
+
+def _deduplicate_user_roadmaps(db: Session, user_id: uuid.UUID) -> bool:
+    """Remove duplicate Roadmap rows per (user_id, domain_slug), preserving user progress."""
+    roadmaps = list(
+        db.scalars(
+            select(Roadmap)
+            .where(Roadmap.user_id == user_id)
+            .options(
+                selectinload(Roadmap.phases)
+                .selectinload(RoadmapPhase.modules)
+                .selectinload(Module.topics)
+            )
+        )
+    )
+    by_slug: Dict[str, List[Roadmap]] = defaultdict(list)
+    for rm in roadmaps:
+        by_slug[rm.domain_slug].append(rm)
+
+    changed = False
+    for group in by_slug.values():
+        if len(group) <= 1:
+            continue
+        group_sorted = sorted(group, key=_score_roadmap, reverse=True)
+        keeper = group_sorted[0]
+        keeper_phase_by_num = {ph.phase_number: ph.id for ph in keeper.phases}
+
+        for dup in group_sorted[1:]:
+            dup_phase_map = {ph.id: ph.phase_number for ph in dup.phases}
+            if dup_phase_map:
+                dup_resources = list(
+                    db.scalars(
+                        select(LearningResource).where(
+                            LearningResource.user_id == user_id,
+                            LearningResource.phase_id.in_(list(dup_phase_map.keys())),
+                        )
+                    )
+                )
+                for res in dup_resources:
+                    ph_num = dup_phase_map.get(res.phase_id) if res.phase_id else None
+                    res.phase_id = keeper_phase_by_num.get(ph_num) if ph_num else None
+            db.delete(dup)
+            changed = True
+    if changed:
+        db.flush()
+    return changed
+
+
+def _deduplicate_user_resources(db: Session, user_id: uuid.UUID) -> bool:
+    """Collapse duplicate LearningResource rows sharing (phase_id, normalized url)."""
+    rows = list(
+        db.scalars(
+            select(LearningResource)
+            .where(LearningResource.user_id == user_id)
+            .order_by(LearningResource.created_at.asc())
+        )
+    )
+    seen: Dict[Tuple[Optional[uuid.UUID], str], LearningResource] = {}
+    changed = False
+    for res in rows:
+        key = (res.phase_id, res.url.strip().rstrip("/"))
+        existing = seen.get(key)
+        if existing is None:
+            seen[key] = res
+            continue
+        # Preserve bookmark, rating, or completion metadata before deleting duplicate row.
+        if res.is_bookmarked and not existing.is_bookmarked:
+            existing.is_bookmarked = True
+        if res.personal_rating and not existing.personal_rating:
+            existing.personal_rating = res.personal_rating
+        if res.completion_status != "Not Started" and existing.completion_status == "Not Started":
+            existing.completion_status = res.completion_status
+        db.delete(res)
+        changed = True
+    if changed:
+        db.flush()
+    return changed
+
+
 def _seed_single_roadmap(
     db: Session,
     user_id: uuid.UUID,
@@ -28,12 +117,12 @@ def _seed_single_roadmap(
     duration_months: int,
     phases_def: List[Dict[str, Any]],
 ) -> Dict[int, RoadmapPhase]:
-    existing_roadmap = db.scalar(
+    existing_roadmap = db.scalars(
         select(Roadmap).where(
             Roadmap.user_id == user_id,
             Roadmap.domain_slug == domain_slug,
         )
-    )
+    ).first()
     phase_by_number: Dict[int, RoadmapPhase] = {}
 
     if existing_roadmap is not None:
@@ -112,6 +201,8 @@ def _seed_single_roadmap(
 
 def seed_roadmap_and_resources(db: Session, user_id: uuid.UUID) -> Roadmap:
     """Seed AI Engineering + 9 other engineering domain roadmaps and all resources idempotently."""
+    _deduplicate_user_roadmaps(db, user_id)
+
     ai_phases = _seed_single_roadmap(
         db=db,
         user_id=user_id,
@@ -138,17 +229,28 @@ def seed_roadmap_and_resources(db: Session, user_id: uuid.UUID) -> Roadmap:
             res.url_verified, res.verification_note = validate_resource_url(res.url)
         existing_urls.add(res.url)
 
+    _deduplicate_user_resources(db, user_id)
+    existing_resources = list(
+        db.scalars(
+            select(LearningResource).where(LearningResource.user_id == user_id)
+        )
+    )
+    existing_keys = {(r.phase_id, r.url.strip().rstrip("/")) for r in existing_resources}
+    existing_urls = {r.url.strip().rstrip("/") for r in existing_resources}
+
     # AI Engineering & DSA resources
     for res_def in SEED_RESOURCES:
-        if res_def["url"] in existing_urls:
-            continue
+        norm_url = res_def["url"].strip().rstrip("/")
         phase_num = res_def["phase_number"]
         phase = ai_phases.get(phase_num) if phase_num is not None else None
+        p_id = phase.id if phase else None
+        if (p_id, norm_url) in existing_keys or norm_url in existing_urls:
+            continue
         verified, note = validate_resource_url(res_def["url"])
         db.add(
             LearningResource(
                 user_id=user_id,
-                phase_id=phase.id if phase else None,
+                phase_id=p_id,
                 topic_id=None,
                 title=res_def["title"],
                 url=res_def["url"],
@@ -161,7 +263,8 @@ def seed_roadmap_and_resources(db: Session, user_id: uuid.UUID) -> Roadmap:
                 notes=res_def["notes"],
             )
         )
-        existing_urls.add(res_def["url"])
+        existing_keys.add((p_id, norm_url))
+        existing_urls.add(norm_url)
 
     # Additional 9 engineering domains + their phase resources
     for dom in DOMAIN_ROADMAPS:
@@ -177,14 +280,16 @@ def seed_roadmap_and_resources(db: Session, user_id: uuid.UUID) -> Roadmap:
         )
         for ph_def in dom["phases"]:
             ph_obj = dom_phases.get(ph_def["phase_number"])
+            p_id = ph_obj.id if ph_obj else None
             for r_title, r_url, r_platform, r_type, r_notes in ph_def.get("resources", []):
-                if r_url in existing_urls:
+                norm_url = r_url.strip().rstrip("/")
+                if (p_id, norm_url) in existing_keys:
                     continue
                 verified, note = validate_resource_url(r_url)
                 db.add(
                     LearningResource(
                         user_id=user_id,
-                        phase_id=ph_obj.id if ph_obj else None,
+                        phase_id=p_id,
                         topic_id=None,
                         title=r_title,
                         url=r_url,
@@ -197,15 +302,16 @@ def seed_roadmap_and_resources(db: Session, user_id: uuid.UUID) -> Roadmap:
                         notes=r_notes,
                     )
                 )
-                existing_urls.add(r_url)
+                existing_keys.add((p_id, norm_url))
 
+    _deduplicate_user_resources(db, user_id)
     db.commit()
-    ai_roadmap = db.scalar(
+    ai_roadmap = db.scalars(
         select(Roadmap).where(
             Roadmap.user_id == user_id,
             Roadmap.domain_slug == "ai-engineering",
         )
-    )
+    ).first()
     return ai_roadmap  # type: ignore[return-value]
 
 

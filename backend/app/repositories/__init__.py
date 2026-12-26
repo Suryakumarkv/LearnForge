@@ -1,5 +1,6 @@
 """Layer D (Data Access Layer) repository registry."""
 
+from app.repositories.company_leetcode_repository import CompanyLeetCodeRepository
 from app.repositories.dsa_repository import DSARepository
 from app.repositories.job_tracker_repository import (
     ApplicationStatusHistoryRepository,
@@ -17,6 +18,7 @@ from app.repositories.user_repository import UserRepository
 __all__ = [
     "UserRepository",
     "DSARepository",
+    "CompanyLeetCodeRepository",
     "RoadmapRepository",
     "ProjectRepository",
     "TaskRepository",

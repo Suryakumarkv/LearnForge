@@ -9,6 +9,7 @@ const VALID_LEARNFORGE_SECTIONS = new Set([
   "backend-roadmap",
   "ai-engineering",
   "dsa",
+  "company-questions",
   "leetcode",
   "resources",
   "projects",

@@ -297,6 +297,49 @@ class PlannerService:
         cache.delete(f"dash_stats:{user_id}")
         return DailyTaskResponse.model_validate(task)
 
+    def delete_task(self, user_id: uuid.UUID, task_id: uuid.UUID) -> None:
+        task = self.task_repo.get_daily_task(user_id, task_id)
+        if task is None:
+            raise HTTPException(status_code=404, detail="Daily task not found.")
+        self.task_repo.delete_daily_task(task)
+        self.db.commit()
+        cache.delete(f"dash_stats:{user_id}")
+
+    def switch_active_domain_and_refresh_plan(
+        self, user_id: uuid.UUID, domain_slug: str
+    ) -> DailyPlanResponse:
+        """Persist user's chosen focus roadmap and update uncompleted domain tasks for today."""
+        user = self.user_repo.get_by_id(user_id)
+        if user and user.preferences:
+            user.preferences.active_domain_slug = domain_slug
+
+        today = self._user_today(user_id)
+        plan = self.task_repo.get_daily_plan(user_id, today)
+        if plan is None:
+            plan = self._generate_daily_plan(user_id, today, domain_slug)
+        else:
+            next_topic = self.roadmap_repo.get_next_incomplete_topic(user_id, domain_slug)
+            if next_topic is not None:
+                for t in plan.tasks:
+                    if t.is_completed:
+                        continue
+                    if t.category == "ai" and t.related_topic_id is not None:
+                        t.title = f"Focus Topic: {next_topic.title}"
+                        t.description = next_topic.description
+                        t.related_topic_id = next_topic.id
+                    elif t.category == "ai_practice" and t.related_topic_id is not None:
+                        t.title = f"Hands-on Practice: {next_topic.title}"
+                        t.description = (
+                            next_topic.practice_tasks[0]
+                            if next_topic.practice_tasks
+                            else f"Implement code exercises for {next_topic.title}"
+                        )
+                        t.related_topic_id = next_topic.id
+            self.db.commit()
+
+        cache.delete(f"dash_stats:{user_id}")
+        return self.get_or_create_plan(user_id, target_date=today, domain_slug=domain_slug)
+
     def start_session(
         self, user_id: uuid.UUID, payload: StudySessionStartRequest
     ) -> StudySessionResponse:

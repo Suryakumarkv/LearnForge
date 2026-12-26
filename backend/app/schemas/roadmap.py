@@ -50,6 +50,16 @@ class TopicUpdateRequest(BaseModel):
     revision_status: Optional[str] = None
 
 
+class TopicCreateRequest(BaseModel):
+    phase_id: uuid.UUID
+    module_id: Optional[uuid.UUID] = None
+    title: str = Field(min_length=2, max_length=200)
+    description: str = ""
+    difficulty: str = Field(default="Medium", pattern="^(Beginner|Intermediate|Advanced|Easy|Medium|Hard)$")
+    estimated_minutes: int = Field(default=45, ge=5, le=480)
+    practice_task: str = ""
+
+
 class SubtopicToggleRequest(BaseModel):
     is_completed: bool
 

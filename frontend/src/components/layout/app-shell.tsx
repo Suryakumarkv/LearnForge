@@ -32,6 +32,9 @@ import {
   Server,
   LayoutGrid,
   HelpCircle,
+  Building2,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch, type AuthUser } from "@/lib/api";
@@ -42,41 +45,40 @@ import { Button } from "@/components/ui/button";
 
 export const NAV_GROUPS = [
   {
-    label: "Start Here",
+    label: "Daily Study",
     items: [
       { href: "/learnforge", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/today", label: "Today's Plan", icon: CalendarCheck },
-      { href: "/backend-roadmap", label: "6-Month Backend Plan", icon: Server },
+      { href: "/today", label: "Study Session & Plan", icon: CalendarCheck },
       { href: "/roadmap", label: "Study Roadmaps", icon: Map },
     ],
   },
   {
-    label: "Learn & Practice",
+    label: "Practice & Build",
     items: [
-      { href: "/ai-engineering", label: "Topic Guide", icon: BrainCircuit },
       { href: "/dsa", label: "Coding Practice (DSA)", icon: Code2 },
-      { href: "/leetcode", label: "LeetCode Log", icon: Target },
-      { href: "/resources", label: "Study Resources", icon: BookOpen },
-    ],
-  },
-  {
-    label: "Build & Review",
-    items: [
+      { href: "/company-questions", label: "Company Questions", icon: Building2 },
       { href: "/projects", label: "Projects", icon: FolderGit2 },
-      { href: "/github", label: "GitHub Activity", icon: GitCommitHorizontal },
-      { href: "/revision", label: "Revision Reminders", icon: RotateCcw },
     ],
   },
   {
-    label: "Account",
+    label: "Review",
     items: [
+      { href: "/revision", label: "Revision", icon: RotateCcw },
       { href: "/analytics", label: "Progress Charts", icon: BarChart3 },
       { href: "/settings", label: "Settings", icon: Settings },
     ],
   },
 ];
 
-export const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
+export const MORE_NAV_ITEMS = [
+  { href: "/backend-roadmap", label: "6-Month Backend Plan", icon: Server },
+  { href: "/ai-engineering", label: "Topic Guide", icon: BrainCircuit },
+  { href: "/leetcode", label: "LeetCode Log", icon: Target },
+  { href: "/resources", label: "Study Resources", icon: BookOpen },
+  { href: "/github", label: "GitHub Activity", icon: GitCommitHorizontal },
+];
+
+export const NAV_ITEMS = [...NAV_GROUPS.flatMap((g) => g.items), ...MORE_NAV_ITEMS];
 
 export function AppShell({
   title,
@@ -95,6 +97,9 @@ export function AppShell({
   const [notifOpen, setNotifOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [moreToggle, setMoreToggle] = useState<boolean | null>(null);
+  const isOnMoreRoute = MORE_NAV_ITEMS.some((m) => pathname.startsWith(m.href));
+  const moreOpen = moreToggle ?? isOnMoreRoute;
   const [cmdQuery, setCmdQuery] = useState("");
 
   const {
@@ -290,6 +295,53 @@ export function AppShell({
               })}
             </div>
           ))}
+
+          {/* Collapsible Secondary Tools so sidebar stays calm */}
+          <div className="space-y-0.5 pt-1">
+            {!sidebarCollapsed && (
+              <button
+                type="button"
+                onClick={() => setMoreToggle((prev) => !(prev ?? isOnMoreRoute))}
+                className="flex w-full items-center justify-between px-2.5 pb-1.5 text-[10px] font-medium uppercase tracking-widest text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <span>More Tools</span>
+                {moreOpen ? (
+                  <ChevronDown className="h-3 w-3" />
+                ) : (
+                  <ChevronRight className="h-3 w-3" />
+                )}
+              </button>
+            )}
+            {(moreOpen || sidebarCollapsed) &&
+              MORE_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
+                      active
+                        ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] border border-transparent"
+                    )}
+                    title={sidebarCollapsed ? item.label : undefined}
+                  >
+                    {active && (
+                      <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[var(--accent-primary)]" />
+                    )}
+                    <Icon
+                      className={cn(
+                        "h-4 w-4 shrink-0",
+                        active ? "text-[var(--accent-primary)]" : "text-[var(--text-muted)]"
+                      )}
+                    />
+                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+          </div>
         </nav>
 
         <div className="border-t border-[var(--border-subtle)] p-2.5 space-y-1.5">
