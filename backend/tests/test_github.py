@@ -80,3 +80,37 @@ async def test_github_webhook_hmac_verification(client: httpx.AsyncClient, monke
     )
     assert ok_res.status_code == 200
     monkeypatch.setattr(config.get_settings(), "github_webhook_secret", "")
+
+
+@pytest.mark.asyncio
+async def test_github_activity_respects_user_timezone_rollover(
+    client: httpx.AsyncClient, monkeypatch
+):
+    from datetime import date, datetime, timezone
+    from app.services import github_service as gs_mod
+    from app.services import time_utils as tu_mod
+
+    # 19:15 UTC on Dec 26 is 00:45 IST on Dec 27 (Asia/Kolkata).
+    fixed_utc = datetime(2026, 12, 26, 19, 15, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(gs_mod, "utcnow", lambda: fixed_utc)
+    monkeypatch.setattr(gs_mod, "get_user_local_date", lambda db, uid: date(2026, 12, 27))
+    assert tu_mod.utc_to_user_local_date(fixed_utc, "Asia/Kolkata") == date(2026, 12, 27)
+
+    token = await _register(client, "gh_tz@learnforge.dev")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    rec_res = await client.post(
+        "/api/github/activity/record",
+        json={
+            "repo_full_name": "surya/learnforge-tz",
+            "commit_message": "Midnight IST commit test",
+        },
+        headers=headers,
+    )
+    assert rec_res.status_code == 201
+
+    act_res = await client.get("/api/github/activity", headers=headers)
+    assert act_res.status_code == 200
+    act = act_res.json()
+    assert act["commits_today"] == 1
+    assert act["pushed_today"] is True

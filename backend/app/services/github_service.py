@@ -38,7 +38,11 @@ from app.schemas.github import (
     HeatmapCell,
     WeeklyCommitPoint,
 )
-from app.services.time_utils import get_user_local_date
+from app.services.time_utils import (
+    get_user_local_date,
+    get_user_timezone_name,
+    utc_to_user_local_date,
+)
 
 logger = get_logger(__name__)
 
@@ -459,11 +463,12 @@ class GitHubService:
         commits = self.progress_repo.list_github_commits(user_id)
         events = self.progress_repo.list_github_events(user_id)
 
+        tz_name = get_user_timezone_name(self.db, user_id)
         today = get_user_local_date(self.db, user_id)
         daily_counts: Dict[date, int] = defaultdict(int)
         for c in commits:
             dt = c.committed_at
-            d = dt.date() if isinstance(dt, datetime) else today
+            d = utc_to_user_local_date(dt, tz_name) if isinstance(dt, datetime) else today
             daily_counts[d] += 1
 
         heatmap = [
@@ -477,11 +482,11 @@ class GitHubService:
         weekly_commits: Dict[date, int] = defaultdict(int)
         weekly_events: Dict[date, int] = defaultdict(int)
         for c in commits:
-            d = c.committed_at.date()
+            d = utc_to_user_local_date(c.committed_at, tz_name)
             wk = d - timedelta(days=d.weekday())
             weekly_commits[wk] += 1
         for e in events:
-            d = e.occurred_at.date()
+            d = utc_to_user_local_date(e.occurred_at, tz_name)
             wk = d - timedelta(days=d.weekday())
             weekly_events[wk] += 1
 

@@ -21,7 +21,11 @@ from app.schemas.projects_analytics import (
     WeeklyHourPoint,
 )
 from app.seeds.seed_runner import seed_user_workspace
-from app.services.time_utils import get_user_local_date
+from app.services.time_utils import (
+    get_user_local_date,
+    get_user_timezone_name,
+    utc_to_user_local_date,
+)
 
 SOLVED_STATUSES = {"Solved", "Re-solved", "Mastered"}
 
@@ -72,11 +76,14 @@ class AnalyticsService:
         topic_minutes = sum(t.actual_minutes_spent for t in topics)
         total_hours = round(max(session_minutes, topic_minutes) / 60.0, 1)
 
+        tz_name = get_user_timezone_name(self.db, user_id)
         commits = self.progress_repo.list_github_commits(user_id)
         today = get_user_local_date(self.db, user_id)
-        pushed_today = any(c.committed_at.date() == today for c in commits)
+        pushed_today = any(
+            utc_to_user_local_date(c.committed_at, tz_name) == today for c in commits
+        )
 
-        streak = self._compute_streak(user_id, today)
+        streak = self._compute_streak(user_id, today, tz_name)
 
         dto = DashboardStatsResponse(
             overall_progress=overall,
@@ -96,6 +103,7 @@ class AnalyticsService:
 
     def get_analytics(self, user_id: uuid.UUID, range_days: int = 90) -> AnalyticsResponse:
         dash = self.get_dashboard_stats(user_id)
+        tz_name = get_user_timezone_name(self.db, user_id)
         today = get_user_local_date(self.db, user_id)
         cutoff = today - timedelta(days=range_days - 1)
         cutoff_dt = datetime.combine(cutoff, datetime.min.time(), tzinfo=timezone.utc)
@@ -109,10 +117,14 @@ class AnalyticsService:
         week_start = today - timedelta(days=6)
         month_start = today - timedelta(days=29)
         weekly_mins = sum(
-            s.duration_minutes for s in sessions if s.started_at.date() >= week_start
+            s.duration_minutes
+            for s in sessions
+            if utc_to_user_local_date(s.started_at, tz_name) >= week_start
         )
         monthly_mins = sum(
-            s.duration_minutes for s in sessions if s.started_at.date() >= month_start
+            s.duration_minutes
+            for s in sessions
+            if utc_to_user_local_date(s.started_at, tz_name) >= month_start
         )
 
         dist_mins: Dict[str, int] = defaultdict(int)
@@ -129,7 +141,7 @@ class AnalyticsService:
         cur_wk = today - timedelta(days=today.weekday())
         wk_cat: Dict[date, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
         for s in sessions:
-            d = s.started_at.date()
+            d = utc_to_user_local_date(s.started_at, tz_name)
             wk = d - timedelta(days=d.weekday())
             wk_cat[wk][s.category] += s.duration_minutes
 
@@ -156,12 +168,12 @@ class AnalyticsService:
         m_solved: Dict[str, int] = defaultdict(int)
         m_commits: Dict[str, int] = defaultdict(int)
         for s in sessions:
-            m_mins[s.started_at.strftime("%Y-%m")] += s.duration_minutes
+            m_mins[utc_to_user_local_date(s.started_at, tz_name).strftime("%Y-%m")] += s.duration_minutes
         for a in attempts:
             if a.outcome in {"Solved", "Re-solved"}:
-                m_solved[a.created_at.strftime("%Y-%m")] += 1
+                m_solved[utc_to_user_local_date(a.created_at, tz_name).strftime("%Y-%m")] += 1
         for c in commits:
-            m_commits[c.committed_at.strftime("%Y-%m")] += 1
+            m_commits[utc_to_user_local_date(c.committed_at, tz_name).strftime("%Y-%m")] += 1
 
         months_ordered = []
         for i in range(5, -1, -1):
@@ -182,7 +194,7 @@ class AnalyticsService:
         wk_dsa: Dict[date, int] = defaultdict(int)
         for a in attempts:
             if a.outcome in {"Solved", "Re-solved"}:
-                d = a.created_at.date()
+                d = utc_to_user_local_date(a.created_at, tz_name)
                 wk_dsa[d - timedelta(days=d.weekday())] += 1
         dsa_weekly_trend = [
             WeeklyDSAPoint(
@@ -196,12 +208,12 @@ class AnalyticsService:
         day_probs: Dict[date, int] = defaultdict(int)
         day_commits: Dict[date, int] = defaultdict(int)
         for s in sessions:
-            day_mins[s.started_at.date()] += s.duration_minutes
+            day_mins[utc_to_user_local_date(s.started_at, tz_name)] += s.duration_minutes
         for a in attempts:
             if a.outcome in {"Solved", "Re-solved"}:
-                day_probs[a.created_at.date()] += 1
+                day_probs[utc_to_user_local_date(a.created_at, tz_name)] += 1
         for c in commits:
-            day_commits[c.committed_at.date()] += 1
+            day_commits[utc_to_user_local_date(c.committed_at, tz_name)] += 1
 
         activity_heatmap = []
         active_days = 0
@@ -296,17 +308,19 @@ class AnalyticsService:
             topic_strengths=topic_strengths,
         )
 
-    def _compute_streak(self, user_id: uuid.UUID, today: date) -> int:
+    def _compute_streak(
+        self, user_id: uuid.UUID, today: date, tz_name: str = "Asia/Kolkata"
+    ) -> int:
         active_dates: Set[date] = set()
         for s in self.progress_repo.list_completed_study_sessions(user_id):
-            active_dates.add(s.started_at.date())
+            active_dates.add(utc_to_user_local_date(s.started_at, tz_name))
         for a in self.progress_repo.list_dsa_attempts(user_id):
-            active_dates.add(a.created_at.date())
+            active_dates.add(utc_to_user_local_date(a.created_at, tz_name))
         for t in self.progress_repo.list_completed_daily_tasks(user_id):
             if t.completed_at:
-                active_dates.add(t.completed_at.date())
+                active_dates.add(utc_to_user_local_date(t.completed_at, tz_name))
         for c in self.progress_repo.list_github_commits(user_id):
-            active_dates.add(c.committed_at.date())
+            active_dates.add(utc_to_user_local_date(c.committed_at, tz_name))
 
         streak = 0
         cursor = today
