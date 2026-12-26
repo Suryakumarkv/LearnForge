@@ -52,14 +52,14 @@ export default function OnboardingPage() {
 
   return (
     <AppShell
-      title="Onboarding"
-      subtitle="Confirm your AI Engineering + Java DSA learning configuration"
+      title="Quick Setup"
+      subtitle="Set how much time you want to study each day (you can change this anytime)"
     >
       <Card>
         <CardHeader>
           <CardTitle>Welcome to LearnForge</CardTitle>
           <CardDescription>
-            Your 7-phase AI Engineering roadmap (114 topics), unified Striver A2Z + NeetCode 150 DSA tracker, 7 portfolio projects, and daily planner are initialized.
+            We pre-loaded your study roadmaps, coding problems, and daily schedule. Confirm your daily study minutes below to get started.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 text-xs">

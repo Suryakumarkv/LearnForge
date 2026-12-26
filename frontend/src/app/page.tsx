@@ -77,7 +77,7 @@ export default function EngineeringWorkspaceLauncher() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <BrandLogo
             size={30}
-            subtitle="Engineering Workspace · Independent Learning & Career OS"
+            subtitle="Your personal workspace for study & job search"
           />
 
           <div className="flex items-center gap-3">
@@ -110,16 +110,16 @@ export default function EngineeringWorkspaceLauncher() {
       </header>
 
       {/* Main Launcher Content */}
-      <main className="mx-auto max-w-6xl px-6 py-12 space-y-10">
+      <main className="mx-auto max-w-6xl px-6 py-10 space-y-8">
         <div className="space-y-2 max-w-2xl">
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)]">
-            Shared Authentication · Modular Monolith Workspace
+            Your Workspace · Choose where to start
           </div>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-            Welcome back, {firstName}. Choose an application.
+            Hi {firstName}, what would you like to do today?
           </h1>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-            Your preparation ecosystem is cleanly separated into two independent applications sharing one account and database foundation.
+            Pick <strong className="text-[var(--text-primary)]">LearnForge</strong> to study and practice coding, or pick <strong className="text-[var(--text-primary)]">Job Tracker</strong> to organize your job applications and interviews. You can switch anytime from the sidebar.
           </p>
         </div>
 
@@ -138,18 +138,18 @@ export default function EngineeringWorkspaceLauncher() {
                   </div>
                   <div>
                     <div className="text-[11px] font-medium uppercase tracking-wider text-indigo-400">
-                      Application 1
+                      Study &amp; Practice
                     </div>
                     <h2 className="text-xl font-semibold tracking-tight">LearnForge</h2>
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] group-hover:border-indigo-500/40 group-hover:text-indigo-400 transition-colors">
-                  Open App <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  Open Study Hub <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </div>
 
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                Technical preparation command center covering Java DSA (Striver A2Z &amp; NeetCode), 6-Month Backend Engineering (Python + FastAPI), System Design, AI/ML roadmap, projects, GitHub activity, daily study plans, and spaced repetition.
+                Your daily study planner and skill tracker. Follow step-by-step roadmaps (AI, Backend, System Design), solve Java coding problems (Striver A2Z &amp; NeetCode), build portfolio projects, and review revision reminders.
               </p>
 
               <div className="grid grid-cols-3 gap-2.5">
@@ -163,7 +163,7 @@ export default function EngineeringWorkspaceLauncher() {
                 </div>
                 <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
                   <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                    <Code2 className="h-3 w-3 text-emerald-400" /> Java DSA
+                    <Code2 className="h-3 w-3 text-emerald-400" /> Coding Prep
                   </div>
                   <div className="mt-1 font-mono text-base font-semibold">
                     {learnStats?.problems_solved ?? 0} solved
@@ -181,11 +181,11 @@ export default function EngineeringWorkspaceLauncher() {
             </div>
 
             <div className="mt-6 flex flex-wrap gap-1.5 border-t border-[var(--border-subtle)] pt-4 text-[11px] text-[var(--text-muted)]">
-              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">DSA Practice</span>
-              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">6-Month Backend</span>
-              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">System Design</span>
-              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">AI Engineering</span>
+              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Today&apos;s Study Plan</span>
+              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">6-Month Backend Roadmap</span>
+              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Coding Practice (DSA)</span>
               <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Projects &amp; GitHub</span>
+              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Revision Reminders</span>
             </div>
           </Link>
 
@@ -202,18 +202,18 @@ export default function EngineeringWorkspaceLauncher() {
                   </div>
                   <div>
                     <div className="text-[11px] font-medium uppercase tracking-wider text-emerald-400">
-                      Application 2
+                      Job Search &amp; Interviews
                     </div>
                     <h2 className="text-xl font-semibold tracking-tight">Job Tracker</h2>
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] group-hover:border-emerald-500/40 group-hover:text-emerald-400 transition-colors">
-                  Open App <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  Open Job Tracker <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </div>
 
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                Dedicated career pipeline and interview operations platform with application tracking, 9-stage status history, interview scheduling (calendar &amp; list views), company-specific preparation resources, and conversion analytics.
+                Your job application organizer. Save roles you applied for, update interview stages (from Applied to Offer), view your interview calendar, and store company-specific prep links and feedback.
               </p>
 
               <div className="grid grid-cols-3 gap-2.5">
@@ -245,13 +245,47 @@ export default function EngineeringWorkspaceLauncher() {
             </div>
 
             <div className="mt-6 flex flex-wrap gap-1.5 border-t border-[var(--border-subtle)] pt-4 text-[11px] text-[var(--text-muted)]">
-              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Applications Pipeline</span>
-              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Calendar &amp; List Interviews</span>
-              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Company-Specific Prep</span>
-              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Job Search Analytics</span>
+              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Save Job Applications</span>
+              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Interview Calendar</span>
+              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Company Prep Notes</span>
+              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5">Search Analytics</span>
             </div>
           </Link>
         </div>
+
+        {/* Simple Quick-Start Strip */}
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                New here? Quick shortcuts
+              </h3>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Jump straight to the most useful page for what you want to do right now:
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/today"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-indigo-500/40"
+              >
+                See Today&apos;s Study Plan <ArrowRight className="h-3 w-3" />
+              </Link>
+              <Link
+                href="/dsa"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-indigo-500/40"
+              >
+                Practice Coding Problems <ArrowRight className="h-3 w-3" />
+              </Link>
+              <Link
+                href="/job-tracker/applications"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-emerald-500/40"
+              >
+                Add a Job Application <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   );

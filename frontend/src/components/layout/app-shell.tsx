@@ -31,6 +31,7 @@ import {
   Search,
   Server,
   LayoutGrid,
+  HelpCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch, type AuthUser } from "@/lib/api";
@@ -41,35 +42,35 @@ import { Button } from "@/components/ui/button";
 
 export const NAV_GROUPS = [
   {
-    label: "Command Center",
+    label: "Start Here",
     items: [
-      { href: "/learnforge", label: "Overview", icon: LayoutDashboard },
-      { href: "/today", label: "Today's Learning", icon: CalendarCheck },
-      { href: "/backend-roadmap", label: "6-Month Backend", icon: Server },
-      { href: "/roadmap", label: "All Domain Roadmaps", icon: Map },
+      { href: "/learnforge", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/today", label: "Today's Plan", icon: CalendarCheck },
+      { href: "/backend-roadmap", label: "6-Month Backend Plan", icon: Server },
+      { href: "/roadmap", label: "Study Roadmaps", icon: Map },
     ],
   },
   {
-    label: "Core Tracks",
+    label: "Learn & Practice",
     items: [
-      { href: "/ai-engineering", label: "Topic Workbench", icon: BrainCircuit },
-      { href: "/dsa", label: "Java DSA", icon: Code2 },
-      { href: "/leetcode", label: "LeetCode Tracker", icon: Target },
-      { href: "/resources", label: "Resources Library", icon: BookOpen },
+      { href: "/ai-engineering", label: "Topic Guide", icon: BrainCircuit },
+      { href: "/dsa", label: "Coding Practice (DSA)", icon: Code2 },
+      { href: "/leetcode", label: "LeetCode Log", icon: Target },
+      { href: "/resources", label: "Study Resources", icon: BookOpen },
     ],
   },
   {
-    label: "Build & Retain",
+    label: "Build & Review",
     items: [
       { href: "/projects", label: "Projects", icon: FolderGit2 },
       { href: "/github", label: "GitHub Activity", icon: GitCommitHorizontal },
-      { href: "/revision", label: "Revision Center", icon: RotateCcw },
+      { href: "/revision", label: "Revision Reminders", icon: RotateCcw },
     ],
   },
   {
-    label: "Insights",
+    label: "Account",
     items: [
-      { href: "/analytics", label: "Analytics", icon: BarChart3 },
+      { href: "/analytics", label: "Progress Charts", icon: BarChart3 },
       { href: "/settings", label: "Settings", icon: Settings },
     ],
   },
@@ -93,6 +94,7 @@ export function AppShell({
   const queryClient = useQueryClient();
   const [notifOpen, setNotifOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
 
   const {
@@ -183,6 +185,7 @@ export function AppShell({
       if (e.key === "Escape") {
         setCmdOpen(false);
         setNotifOpen(false);
+        setGuideOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -307,7 +310,7 @@ export function AppShell({
             title="Switch application in Engineering Workspace"
           >
             <LayoutGrid className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-            {!sidebarCollapsed && <span>Engineering Workspace</span>}
+            {!sidebarCollapsed && <span>Switch App (Workspace)</span>}
           </Link>
           <button
             onClick={() => {
@@ -355,8 +358,8 @@ export function AppShell({
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const active =
-                    item.href === "/"
-                      ? pathname === "/"
+                    item.href === "/learnforge"
+                      ? pathname === "/learnforge"
                       : pathname.startsWith(item.href);
                   return (
                     <Link
@@ -405,6 +408,16 @@ export function AppShell({
 
           <div className="flex items-center gap-2">
             {actions}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setGuideOpen(true)}
+              className="text-[var(--text-secondary)]"
+              title="How to use LearnForge"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">How to use</span>
+            </Button>
             {activeSession && (
               <Link href="/today">
                 <Button size="sm" variant="secondary">
@@ -575,6 +588,69 @@ export function AppShell({
           </motion.div>
         </main>
       </div>
+
+      {/* Quick Guide Modal */}
+      {guideOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={() => setGuideOpen(false)}
+        >
+          <div
+            className="w-full max-w-xl rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold">How to use LearnForge</h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  A simple daily loop to learn topics, practice coding, and stay consistent.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGuideOpen(false)}
+                className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                aria-label="Close guide"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2 text-xs">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-1">
+                <div className="font-semibold text-[var(--text-primary)]">1. Today&apos;s Plan</div>
+                <p className="text-[var(--text-secondary)]">
+                  Check your daily tasks, run the focus timer, and mark lessons complete as you finish them.
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-1">
+                <div className="font-semibold text-[var(--text-primary)]">2. Study Roadmaps</div>
+                <p className="text-[var(--text-secondary)]">
+                  Follow step-by-step topics with curated videos, documentation, and the 6-Month Backend Plan.
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-1">
+                <div className="font-semibold text-[var(--text-primary)]">3. Coding Practice (DSA)</div>
+                <p className="text-[var(--text-secondary)]">
+                  Solve Striver A2Z &amp; NeetCode problems in Java, track complexity, and watch linked explanations.
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-1">
+                <div className="font-semibold text-[var(--text-primary)]">4. Revision &amp; Job Tracker</div>
+                <p className="text-[var(--text-secondary)]">
+                  Review due topics in Revision Reminders, or click <em>Switch App</em> in the sidebar to manage job applications.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <Button size="sm" onClick={() => setGuideOpen(false)}>
+                Got it
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Quick Command Jump Palette */}
       {cmdOpen && (

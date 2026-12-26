@@ -14,6 +14,7 @@ import {
   ArrowRight,
   Circle,
   Sparkles,
+  X,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -58,11 +59,33 @@ function getGreeting(): string {
 export default function OverviewPage() {
   const queryClient = useQueryClient();
   const user = useUIStore((s) => s.user);
+  const hydrated = useUIStore((s) => s.hydrated);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
   const [ghOpen, setGhOpen] = useState(false);
   const [ghRepo, setGhRepo] = useState("");
   const [ghMsg, setGhMsg] = useState("");
+  const [guideDismissed, setGuideDismissed] = useState(false);
+
+  const showGuide =
+    hydrated &&
+    !guideDismissed &&
+    (() => {
+      try {
+        return localStorage.getItem("learnforge_hide_guide") !== "1";
+      } catch {
+        return true;
+      }
+    })();
+
+  const dismissGuide = () => {
+    setGuideDismissed(true);
+    try {
+      localStorage.setItem("learnforge_hide_guide", "1");
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const { data: stats } = useQuery({
     queryKey: ["dashboard"],
@@ -183,10 +206,72 @@ export default function OverviewPage() {
 
   return (
     <AppShell
-      title="Home"
-      subtitle={`${user?.preferences?.daily_study_minutes || 180}m daily plan · ${user?.preferences?.timezone || "Asia/Kolkata"}`}
+      title="Dashboard"
+      subtitle={`${user?.preferences?.daily_study_minutes || 180}m daily goal · ${user?.preferences?.timezone || "Asia/Kolkata"}`}
     >
-      <div className="space-y-7">
+      <div className="space-y-6">
+        {/* Simple First-Time Quick Guide */}
+        {showGuide && (
+          <section className="rounded-2xl border border-indigo-500/25 bg-[var(--bg-surface)] p-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                  How to use LearnForge in 4 simple steps
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  Everything starts with your daily study plan. Click any card below to begin:
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={dismissGuide}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+                Hide guide
+              </button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Link
+                href="/today"
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 hover:border-indigo-500/40 transition-colors"
+              >
+                <div className="text-xs font-semibold text-indigo-400">1. Today&apos;s Plan</div>
+                <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                  See today&apos;s topic, start the timer, and check off completed tasks.
+                </p>
+              </Link>
+              <Link
+                href="/roadmap"
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 hover:border-indigo-500/40 transition-colors"
+              >
+                <div className="text-xs font-semibold text-indigo-400">2. Pick a Roadmap</div>
+                <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                  Browse topics step by step across Backend, AI, Cloud, and System Design.
+                </p>
+              </Link>
+              <Link
+                href="/dsa"
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 hover:border-indigo-500/40 transition-colors"
+              >
+                <div className="text-xs font-semibold text-indigo-400">3. Coding Practice</div>
+                <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                  Solve Striver A2Z &amp; NeetCode problems and save your complexity notes.
+                </p>
+              </Link>
+              <Link
+                href="/projects"
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 hover:border-indigo-500/40 transition-colors"
+              >
+                <div className="text-xs font-semibold text-indigo-400">4. Build &amp; Revise</div>
+                <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                  Track portfolio projects, GitHub commits, and spaced repetition reviews.
+                </p>
+              </Link>
+            </div>
+          </section>
+        )}
+
         {/* Conversational Hero Banner */}
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 md:p-7">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
@@ -204,7 +289,7 @@ export default function OverviewPage() {
                 </span>
               </div>
               <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-                {getGreeting()}, {firstName}. Here&apos;s what moves the needle today.
+                {getGreeting()}, {firstName}. Here is your focus for today.
               </h2>
               <p className="max-w-2xl text-[13px] text-[var(--text-secondary)]">
                 Up next:{" "}

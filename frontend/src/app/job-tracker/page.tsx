@@ -14,15 +14,39 @@ import {
   ArrowRight,
   Video,
   Bell,
+  X,
 } from "lucide-react";
 import { JobTrackerShell } from "@/components/job-tracker/job-tracker-shell";
 import { ApplicationFormDialog } from "@/components/job-tracker/application-form-dialog";
 import { STATUS_BADGE_STYLES } from "@/components/job-tracker/constants";
 import { apiFetch } from "@/lib/api";
+import { useUIStore } from "@/stores/ui-store";
 import type { JobDashboard } from "@/lib/types";
 
 export default function JobTrackerDashboardPage() {
+  const hydrated = useUIStore((s) => s.hydrated);
   const [createOpen, setCreateOpen] = useState(false);
+  const [guideDismissed, setGuideDismissed] = useState(false);
+
+  const showGuide =
+    hydrated &&
+    !guideDismissed &&
+    (() => {
+      try {
+        return localStorage.getItem("job_tracker_hide_guide") !== "1";
+      } catch {
+        return true;
+      }
+    })();
+
+  const dismissGuide = () => {
+    setGuideDismissed(true);
+    try {
+      localStorage.setItem("job_tracker_hide_guide", "1");
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const { data, isLoading } = useQuery({
     queryKey: ["job-tracker", "dashboard"],
@@ -65,7 +89,7 @@ export default function JobTrackerDashboardPage() {
   return (
     <JobTrackerShell
       title="Job Tracker Dashboard"
-      subtitle="Monitor applications, upcoming interviews, and company-specific preparation"
+      subtitle="See your job applications, upcoming interviews, and offers at a glance"
       actions={
         <button
           type="button"
@@ -83,6 +107,29 @@ export default function JobTrackerDashboardPage() {
         </div>
       ) : (
         <div className="space-y-6">
+          {showGuide && (
+            <div className="rounded-xl border border-emerald-200 bg-white p-4 shadow-2xs">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <h2 className="text-xs font-semibold text-slate-900">
+                    Quick Start: How to track your job hunt
+                  </h2>
+                  <p className="text-[11px] text-slate-600">
+                    1) Click <strong>New Application</strong> to add a role &rarr; 2) Open any role to log interview dates and status &rarr; 3) Save prep links under <strong>Companies &amp; Prep</strong>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={dismissGuide}
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Hide
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* KPI Strip */}
           <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
             {kpis.map((kpi) => {

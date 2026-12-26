@@ -55,14 +55,14 @@ export default function RegisterPage() {
       <div className="w-full max-w-sm space-y-4">
         <BrandLogo
           size={36}
-          subtitle="Create your personal engineering workspace"
+          subtitle="Study roadmaps, coding practice & job tracking in one place"
         />
 
         <Card>
           <CardHeader>
-            <CardTitle>Create account</CardTitle>
+            <CardTitle>Create your account</CardTitle>
             <CardDescription>
-              Pre-configured for 3h/day AI Engineering + Java DSA in Asia/Kolkata.
+              Takes 30 seconds. Your personal roadmaps, coding problems, and job tracker are set up automatically.
             </CardDescription>
           </CardHeader>
           <CardContent>
