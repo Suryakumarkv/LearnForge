@@ -41,7 +41,6 @@ export default function RoadmapPage() {
   const [addingPhaseId, setAddingPhaseId] = useState<string | null>(null);
   const [customTopicTitle, setCustomTopicTitle] = useState("");
   const [customTopicMins, setCustomTopicMins] = useState("45");
-  const [showResourcesPhaseId, setShowResourcesPhaseId] = useState<string | null>(null);
 
   const { data: domains = [] } = useQuery({
     queryKey: ["roadmap", "domains"],
@@ -282,32 +281,46 @@ export default function RoadmapPage() {
                         </div>
                       </div>
 
-                      {/* Collapsible Course & YouTube Resources + Add Custom Topic Trigger */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShowResourcesPhaseId((prev) =>
-                              prev === phase.id ? null : phase.id
-                            )
-                          }
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                        >
-                          <BookOpen className="h-3.5 w-3.5" />
-                          <span>
-                            {showResourcesPhaseId === phase.id ? "Hide" : "Show"} Phase Resources (
-                            {resources.filter((r) => r.phase_id === phase.id).length})
+                      {/* Always-Visible Phase Resources & Add Custom Topic */}
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-muted)]">
+                            <BookOpen className="h-3.5 w-3.5" />
+                            Phase Resources ({resources.filter((r) => r.phase_id === phase.id).length})
                           </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setAddingPhaseId((prev) => (prev === phase.id ? null : phase.id))
-                          }
-                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)]/40 cursor-pointer"
-                        >
-                          <Plus className="h-3.5 w-3.5" /> Add Custom Topic
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAddingPhaseId((prev) => (prev === phase.id ? null : phase.id))
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)]/40 cursor-pointer"
+                          >
+                            <Plus className="h-3.5 w-3.5" /> Add Custom Topic
+                          </button>
+                        </div>
+
+                        {resources.filter((r) => r.phase_id === phase.id).length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            {resources
+                              .filter((r) => r.phase_id === phase.id)
+                              .map((r) => (
+                                <a
+                                  key={r.id}
+                                  href={r.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  title={r.notes || r.title}
+                                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-2.5 py-1 text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                                >
+                                  {r.platform === "YouTube" && (
+                                    <PlayCircle className="h-3 w-3 text-rose-400" />
+                                  )}
+                                  <span>{r.title}</span>
+                                  <ExternalLink className="h-2.5 w-2.5 opacity-60" />
+                                </a>
+                              ))}
+                          </div>
+                        )}
                       </div>
 
                       {addingPhaseId === phase.id && (
@@ -337,29 +350,6 @@ export default function RoadmapPage() {
                             Save Topic
                           </Button>
                         </form>
-                      )}
-
-                      {showResourcesPhaseId === phase.id && (
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                          {resources
-                            .filter((r) => r.phase_id === phase.id)
-                            .map((r) => (
-                              <a
-                                key={r.id}
-                                href={r.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                title={r.notes || r.title}
-                                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 px-2.5 py-1 text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-                              >
-                                {r.platform === "YouTube" && (
-                                  <PlayCircle className="h-3 w-3 text-rose-400" />
-                                )}
-                                <span>{r.title}</span>
-                                <ExternalLink className="h-2.5 w-2.5 opacity-60" />
-                              </a>
-                            ))}
-                        </div>
                       )}
 
                       {phase.modules.map((mod) => {

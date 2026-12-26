@@ -52,7 +52,33 @@ class RoadmapRepository:
             .having(func.count(LearningResource.id) > 1)
             .limit(1)
         )
-        return dup_res is not None
+        if dup_res is not None:
+            return True
+        # Backfill check: ensure updated phases (e.g. system-design Phase 3, AI Phase 7 resources) exist.
+        sd_rm = self.db.scalars(
+            select(Roadmap)
+            .where(Roadmap.user_id == user_id, Roadmap.domain_slug == "system-design")
+            .options(selectinload(Roadmap.phases))
+        ).first()
+        if sd_rm is not None and len(sd_rm.phases) < 3:
+            return True
+        ai_rm = self.db.scalars(
+            select(Roadmap)
+            .where(Roadmap.user_id == user_id, Roadmap.domain_slug == "ai-engineering")
+            .options(selectinload(Roadmap.phases))
+        ).first()
+        if ai_rm is not None:
+            ph7 = next((p for p in ai_rm.phases if p.phase_number == 7), None)
+            if ph7 is not None:
+                ph7_res_cnt = self.db.scalar(
+                    select(func.count(LearningResource.id)).where(
+                        LearningResource.user_id == user_id,
+                        LearningResource.phase_id == ph7.id,
+                    )
+                )
+                if not ph7_res_cnt:
+                    return True
+        return False
 
     def list_roadmaps_with_topics(self, user_id: uuid.UUID) -> List[Roadmap]:
         return list(

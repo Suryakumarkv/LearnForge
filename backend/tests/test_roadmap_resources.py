@@ -218,6 +218,14 @@ async def test_duplicate_roadmaps_and_resources_self_heal(
     user = db_session.scalar(select(User).where(User.email == "dedup_heal@learnforge.dev"))
     assert user is not None
 
+    # Verify every domain phase across all roadmaps has syllabus topics & resources
+    sd = (await client.get("/api/roadmaps?domain=system-design", headers=headers)).json()
+    assert len(sd["phases"]) == 3
+    assert sd["total_topics"] >= 12
+    for ph in sd["phases"]:
+        ph_res = (await client.get(f"/api/resources?phase_id={ph['id']}", headers=headers)).json()
+        assert len(ph_res) >= 2, f"System design phase {ph['phase_number']} missing resources"
+
     # Inject duplicate backend-engineering roadmap + duplicate playlist rows
     db_session.add(
         Roadmap(

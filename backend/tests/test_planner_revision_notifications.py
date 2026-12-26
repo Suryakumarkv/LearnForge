@@ -183,11 +183,23 @@ async def test_dynamic_domain_switch_and_custom_topic(client: httpx.AsyncClient)
 
     # Switch active study roadmap domain dynamically and refresh daily plan
     switch_res = await client.post(
-        "/api/daily-plans/switch-domain?domain=system-design", headers=headers
+        "/api/daily-plans/switch-domain?domain=system-design&dsa_language=Python", headers=headers
     )
     assert switch_res.status_code == 200
     me_res = await client.get("/api/auth/me", headers=headers)
     assert me_res.json()["preferences"]["active_domain_slug"] == "system-design"
+    assert me_res.json()["preferences"]["dsa_language"] == "Python"
+    assert any(
+        "Python DSA Practice:" in t["title"] for t in switch_res.json()["tasks"]
+    )
+
+    # Guest user should not default to forced Java in daily tasks
+    guest_res = await client.post("/api/auth/guest")
+    assert guest_res.status_code == 201
+    g_headers = {"Authorization": f"Bearer {guest_res.json()['access_token']}"}
+    g_plan = (await client.get("/api/daily-plans/today", headers=g_headers)).json()
+    assert not any(t["title"].startswith("Java DSA Practice:") for t in g_plan["tasks"])
+    assert any(t["title"].startswith("Coding Practice:") for t in g_plan["tasks"])
 
     # Delete the custom topic cleanly
     del_res = await client.delete(f"/api/topics/{custom_topic_id}", headers=headers)

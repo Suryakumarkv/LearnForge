@@ -126,10 +126,69 @@ def _seed_single_roadmap(
     phase_by_number: Dict[int, RoadmapPhase] = {}
 
     if existing_roadmap is not None:
+        existing_roadmap.title = title
+        existing_roadmap.description = description
+        existing_roadmap.duration_months = duration_months
         for ph in db.scalars(
-            select(RoadmapPhase).where(RoadmapPhase.roadmap_id == existing_roadmap.id)
+            select(RoadmapPhase)
+            .where(RoadmapPhase.roadmap_id == existing_roadmap.id)
+            .options(selectinload(RoadmapPhase.modules).selectinload(Module.topics))
         ):
             phase_by_number[ph.phase_number] = ph
+
+        # Non-destructively append any newly added phases/topics from syllabus updates.
+        for phase_def in phases_def:
+            ph_num = phase_def["phase_number"]
+            phase = phase_by_number.get(ph_num)
+            if phase is None:
+                phase = RoadmapPhase(
+                    roadmap_id=existing_roadmap.id,
+                    phase_number=ph_num,
+                    title=phase_def["title"],
+                    description=phase_def["description"],
+                    project_assignment=phase_def["project_assignment"],
+                )
+                db.add(phase)
+                db.flush()
+                phase_by_number[ph_num] = phase
+                topic_order = 0
+                for mod_idx, mod_def in enumerate(phase_def["modules"]):
+                    module = Module(
+                        phase_id=phase.id,
+                        title=mod_def["title"],
+                        description=mod_def["description"],
+                        order_index=mod_idx,
+                    )
+                    db.add(module)
+                    db.flush()
+                    for t_title, difficulty, est_min, prereqs, practice_tasks, subtopics in mod_def["topics"]:
+                        topic = Topic(
+                            phase_id=phase.id,
+                            module_id=module.id,
+                            title=t_title,
+                            description=f"{t_title} — core concepts, implementation patterns, and interview prep for {phase.title}.",
+                            difficulty=difficulty,
+                            estimated_minutes=est_min,
+                            prerequisites=prereqs,
+                            practice_tasks=practice_tasks,
+                            project_assignment=phase.project_assignment,
+                            status="Not Started",
+                            actual_minutes_spent=0,
+                            revision_status="None",
+                            order_index=topic_order,
+                        )
+                        db.add(topic)
+                        db.flush()
+                        topic_order += 1
+                        for sub_idx, sub_title in enumerate(subtopics):
+                            db.add(
+                                Subtopic(
+                                    topic_id=topic.id,
+                                    title=sub_title,
+                                    is_completed=False,
+                                    order_index=sub_idx,
+                                )
+                            )
         return phase_by_number
 
     roadmap = Roadmap(
@@ -236,7 +295,6 @@ def seed_roadmap_and_resources(db: Session, user_id: uuid.UUID) -> Roadmap:
         )
     )
     existing_keys = {(r.phase_id, r.url.strip().rstrip("/")) for r in existing_resources}
-    existing_urls = {r.url.strip().rstrip("/") for r in existing_resources}
 
     # AI Engineering & DSA resources
     for res_def in SEED_RESOURCES:
@@ -244,7 +302,7 @@ def seed_roadmap_and_resources(db: Session, user_id: uuid.UUID) -> Roadmap:
         phase_num = res_def["phase_number"]
         phase = ai_phases.get(phase_num) if phase_num is not None else None
         p_id = phase.id if phase else None
-        if (p_id, norm_url) in existing_keys or norm_url in existing_urls:
+        if (p_id, norm_url) in existing_keys:
             continue
         verified, note = validate_resource_url(res_def["url"])
         db.add(
@@ -264,7 +322,6 @@ def seed_roadmap_and_resources(db: Session, user_id: uuid.UUID) -> Roadmap:
             )
         )
         existing_keys.add((p_id, norm_url))
-        existing_urls.add(norm_url)
 
     # Additional 9 engineering domains + their phase resources
     for dom in DOMAIN_ROADMAPS:

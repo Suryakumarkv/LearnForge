@@ -62,6 +62,32 @@ class PlannerService:
         prefs = user.preferences if user else None
         return prefs.active_domain_slug if prefs and prefs.active_domain_slug else "ai-engineering"
 
+    def _domain_short_label(self, user_id: uuid.UUID, domain_slug: str) -> str:
+        rm = self.roadmap_repo.get_roadmap_by_domain(user_id, domain_slug)
+        if rm and rm.title:
+            return rm.title.replace(" Roadmap", "").replace(" Mastery", "").strip()
+        return domain_slug.replace("-", " ").title()
+
+    @staticmethod
+    def _build_coding_task_copy(
+        dsa_language: str, dsa_titles: str, domain_label: str
+    ) -> tuple[str, str]:
+        lang = (dsa_language or "").strip()
+        if lang.lower() == "off":
+            return (
+                f"{domain_label}: Architecture & Concept Review",
+                f"Focused review and design exercises for {domain_label}.",
+            )
+        if not lang or lang.lower() in {"any", "auto"}:
+            return (
+                f"Coding Practice: {dsa_titles}",
+                "Solve 2 recommended coding interview problems in your preferred language with complexity analysis.",
+            )
+        return (
+            f"{lang} DSA Practice: {dsa_titles}",
+            f"Solve 2 recommended Striver A2Z / NeetCode problems in {lang} with complexity analysis.",
+        )
+
     def get_or_create_plan(
         self,
         user_id: uuid.UUID,
@@ -108,15 +134,21 @@ class PlannerService:
         due_rev = self.progress_repo.get_next_due_revision(user_id, plan_date)
         proj_task = self.project_repo.get_active_project_task(user_id)
 
+        dsa_lang = prefs.dsa_language if prefs else "Any"
+        domain_label = self._domain_short_label(user_id, active_domain)
+
         order = 0
-        dsa_titles = ", ".join(p.title for p in dsa_picks) if dsa_picks else "Practice 2 Java DSA problems"
+        dsa_titles = ", ".join(p.title for p in dsa_picks) if dsa_picks else "2 recommended problems"
+        coding_title, coding_desc = self._build_coding_task_copy(
+            dsa_lang, dsa_titles, domain_label
+        )
         self.task_repo.add_daily_task(
             DailyTask(
                 daily_plan_id=plan.id,
                 user_id=user_id,
                 category="dsa",
-                title=f"Java DSA Practice: {dsa_titles}",
-                description="Solve 2 recommended Striver A2Z / NeetCode problems in Java with complexity analysis.",
+                title=coding_title,
+                description=coding_desc,
                 scheduled_time="09:15",
                 estimated_minutes=dsa_min,
                 related_dsa_problem_id=dsa_picks[0].id if dsa_picks else None,
@@ -125,13 +157,13 @@ class PlannerService:
         )
         order += 1
 
-        ai_title = next_topic.title if next_topic else "AI Engineering Deep Dive"
+        topic_title = next_topic.title if next_topic else f"{domain_label} Deep Dive"
         self.task_repo.add_daily_task(
             DailyTask(
                 daily_plan_id=plan.id,
                 user_id=user_id,
                 category="ai",
-                title=f"AI Engineering: {ai_title}",
+                title=f"{domain_label}: {topic_title}",
                 description=next_topic.description if next_topic else "Continue current roadmap module.",
                 scheduled_time="21:30",
                 estimated_minutes=min(60, ai_min),
@@ -144,14 +176,14 @@ class PlannerService:
         practice_desc = (
             next_topic.practice_tasks[0]
             if next_topic and next_topic.practice_tasks
-            else f"Implement code exercises for {ai_title}"
+            else f"Implement exercises for {topic_title}"
         )
         self.task_repo.add_daily_task(
             DailyTask(
                 daily_plan_id=plan.id,
                 user_id=user_id,
                 category="ai_practice",
-                title=f"AI Coding Exercise: {ai_title}",
+                title=f"{domain_label} Practice: {topic_title}",
                 description=practice_desc,
                 scheduled_time="22:30",
                 estimated_minutes=max(15, ai_min - 60),
@@ -306,12 +338,24 @@ class PlannerService:
         cache.delete(f"dash_stats:{user_id}")
 
     def switch_active_domain_and_refresh_plan(
-        self, user_id: uuid.UUID, domain_slug: str
+        self,
+        user_id: uuid.UUID,
+        domain_slug: str,
+        dsa_language: Optional[str] = None,
     ) -> DailyPlanResponse:
-        """Persist user's chosen focus roadmap and update uncompleted domain tasks for today."""
+        """Persist chosen focus roadmap & coding language, refreshing uncompleted today tasks."""
         user = self.user_repo.get_by_id(user_id)
         if user and user.preferences:
             user.preferences.active_domain_slug = domain_slug
+            if dsa_language is not None:
+                user.preferences.dsa_language = dsa_language.strip() or "Any"
+
+        effective_lang = (
+            dsa_language
+            if dsa_language is not None
+            else (user.preferences.dsa_language if user and user.preferences else "Any")
+        )
+        domain_label = self._domain_short_label(user_id, domain_slug)
 
         today = self._user_today(user_id)
         plan = self.task_repo.get_daily_plan(user_id, today)
@@ -319,22 +363,38 @@ class PlannerService:
             plan = self._generate_daily_plan(user_id, today, domain_slug)
         else:
             next_topic = self.roadmap_repo.get_next_incomplete_topic(user_id, domain_slug)
-            if next_topic is not None:
-                for t in plan.tasks:
-                    if t.is_completed:
-                        continue
-                    if t.category == "ai" and t.related_topic_id is not None:
-                        t.title = f"Focus Topic: {next_topic.title}"
-                        t.description = next_topic.description
-                        t.related_topic_id = next_topic.id
-                    elif t.category == "ai_practice" and t.related_topic_id is not None:
-                        t.title = f"Hands-on Practice: {next_topic.title}"
-                        t.description = (
-                            next_topic.practice_tasks[0]
-                            if next_topic.practice_tasks
-                            else f"Implement code exercises for {next_topic.title}"
-                        )
-                        t.related_topic_id = next_topic.id
+            dsa_picks = self.dsa_repo.list_pending_recommendations(
+                user_id, solved_statuses=["Solved", "Re-solved", "Mastered"], limit=2
+            )
+            dsa_titles = (
+                ", ".join(p.title for p in dsa_picks) if dsa_picks else "2 recommended problems"
+            )
+            coding_title, coding_desc = self._build_coding_task_copy(
+                effective_lang, dsa_titles, domain_label
+            )
+
+            for t in plan.tasks:
+                if t.is_completed:
+                    continue
+                if t.category == "dsa" and t.related_dsa_problem_id is not None:
+                    t.title = coding_title
+                    t.description = coding_desc
+                elif next_topic is not None and t.category == "ai" and t.related_topic_id is not None:
+                    t.title = f"{domain_label}: {next_topic.title}"
+                    t.description = next_topic.description
+                    t.related_topic_id = next_topic.id
+                elif (
+                    next_topic is not None
+                    and t.category == "ai_practice"
+                    and t.related_topic_id is not None
+                ):
+                    t.title = f"{domain_label} Practice: {next_topic.title}"
+                    t.description = (
+                        next_topic.practice_tasks[0]
+                        if next_topic.practice_tasks
+                        else f"Implement exercises for {next_topic.title}"
+                    )
+                    t.related_topic_id = next_topic.id
             self.db.commit()
 
         cache.delete(f"dash_stats:{user_id}")
@@ -449,7 +509,14 @@ class PlannerService:
             phase_res = self.roadmap_repo.list_resources(user_id, phase_id=next_topic.phase_id)
             udemy = next((r.url for r in phase_res if "Udemy" in r.platform), "")
             yt = next((r.url for r in phase_res if "YouTube" in r.platform), "")
-            docs = next((r.url for r in phase_res if r.resource_type == "Documentation"), "")
+            docs = next(
+                (
+                    r.url
+                    for r in phase_res
+                    if r.resource_type in {"Documentation", "GitHub repository", "Interactive tutorial"}
+                ),
+                "",
+            )
             rec_ai = RecommendedAIItem(
                 topic_id=next_topic.id,
                 phase_title=phase.title if phase else "",

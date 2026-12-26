@@ -82,8 +82,11 @@ def delete_daily_task(
 @router.post("/switch-domain", response_model=DailyPlanResponse)
 def switch_active_roadmap_domain(
     domain: str = Query(..., min_length=2, max_length=100),
+    dsa_language: Optional[str] = Query(default=None, max_length=40),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> DailyPlanResponse:
-    """Set the active study roadmap track and refresh uncompleted today tasks dynamically."""
-    return PlannerService(db).switch_active_domain_and_refresh_plan(current_user.id, domain)
+    """Set the active study roadmap track & coding language, refreshing uncompleted today tasks dynamically."""
+    return PlannerService(db).switch_active_domain_and_refresh_plan(
+        current_user.id, domain, dsa_language=dsa_language
+    )

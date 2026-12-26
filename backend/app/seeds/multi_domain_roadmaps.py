@@ -253,47 +253,73 @@ DOMAIN_ROADMAPS: List[Dict[str, Any]] = [
         "title": "System Design & Architecture (HLD + LLD) Roadmap",
         "target_role": "SDE-2 / Senior / Staff Software Engineer",
         "duration_months": 3,
-        "description": "High-Level Distributed System Design (HLD), Low-Level Object-Oriented Design (LLD), design patterns, and classic interview case studies.",
+        "description": "High-Level Distributed System Design (HLD), databases/caching/messaging, Low-Level Object-Oriented Design (LLD), and top architecture case studies.",
         "phases": [
             {
                 "phase_number": 1,
                 "title": "Phase 1: Core Distributed Systems Building Blocks (HLD)",
-                "description": "Scalability math, load balancers, CDNs, consistent hashing, sharding, replication, and consensus.",
-                "project_assignment": "Write back-of-the-envelope capacity & architecture docs for 5 core building blocks.",
+                "description": "Scalability math, load balancers, CDNs, consistent hashing, database sharding, caching, queues, and consensus.",
+                "project_assignment": "Write capacity calculations and architecture diagrams for 5 distributed building blocks.",
                 "resources": [
-                    ("System Design Primer (GitHub)", "https://github.com/donnemartin/system-design-primer", "GitHub", "GitHub repository", "Comprehensive open-source system design reference and Anki decks."),
-                    ("ByteByteGo — System Design Interview Playlist", "https://www.youtube.com/playlist?list=PLCRMIe5FDPseVvwzRiCQBmNOVUIZSSkP8", "YouTube", "YouTube playlist", "Watch Videos 1–12 covering Rate Limiter, Consistent Hashing, Key-Value Store, URL Shortener, News Feed, and Notification System."),
-                    ("Gaurav Sen — System Design Playlist", "https://www.youtube.com/playlist?list=PLMCXHnjXnTnvo6alSjVkgxV-VH6EPyvoX", "YouTube", "YouTube playlist", "Watch Videos 1–18 (Load Balancing, Consistent Hashing, Sharding, CAP Theorem, WhatsApp/Instagram/Uber HLD case studies)."),
+                    ("System Design Primer (GitHub)", "https://github.com/donnemartin/system-design-primer", "GitHub", "GitHub repository", "Comprehensive open-source system design reference covering scalability, caching, sharding, and Anki decks."),
+                    ("ByteByteGo — System Design Interview Playlist", "https://www.youtube.com/playlist?list=PLCRMIe5FDPseVvwzRiCQBmNOVUIZSSkP8", "YouTube", "YouTube playlist", "Watch Videos 1–12 covering Rate Limiter, Consistent Hashing, Key-Value Store, URL Shortener, and Notification System."),
+                    ("Gaurav Sen — System Design Playlist", "https://www.youtube.com/playlist?list=PLMCXHnjXnTnvo6alSjVkgxV-VH6EPyvoX", "YouTube", "YouTube playlist", "Watch Videos 1–18 (Load Balancing, Consistent Hashing, Sharding, CAP Theorem, and Messaging Queues)."),
+                    ("Redis Architecture & Caching Patterns Docs", "https://redis.io/docs/latest/", "Redis", "Documentation", "Study cache-aside, write-through, eviction policies, and distributed locks."),
                 ],
                 "modules": [
                     {
-                        "title": "Scalability & Distributed Fundamentals",
-                        "description": "Latency numbers, hashing, replication, and CAP theorem.",
+                        "title": "Scalability, Storage & Messaging Foundations",
+                        "description": "Latency numbers, hashing, replication, caching, and async queues.",
                         "topics": [
-                            _topic("Back-of-the-Envelope Estimation & Bottlenecks", "Beginner", 60, [], ["Estimate QPS, storage, and bandwidth for 100M DAU apps"], ["QPS & peak multipliers", "Storage & memory sizing", "Latency numbers every dev knows"]),
-                            _topic("Caching, CDNs & Consistent Hashing", "Intermediate", 75, ["Back-of-the-Envelope Estimation & Bottlenecks"], ["Implement consistent hashing ring with virtual nodes"], ["CDN edge caching", "Eviction policies (LRU/LFU)", "Virtual nodes & rebalancing"]),
-                            _topic("Sharding, Replication & CAP/PACELC", "Advanced", 90, ["Caching, CDNs & Consistent Hashing"], ["Compare leader-follower, multi-leader, and leaderless Dynamo-style DBs"], ["Horizontal sharding keys", "Quorums (W+R>N)", "Eventual vs strong consistency"]),
+                            _topic("Back-of-the-Envelope Estimation & Bottlenecks", "Beginner", 60, [], ["Estimate QPS, storage, and bandwidth for 100M DAU apps"], ["QPS & peak multipliers", "Storage & memory sizing", "Latency numbers every engineer knows"]),
+                            _topic("Load Balancers, API Gateways & CDNs", "Beginner", 60, ["Back-of-the-Envelope Estimation & Bottlenecks"], ["Compare L4 vs L7 load balancing, health checks, and edge caching"], ["Reverse proxies & SSL termination", "Anycast DNS & CDN cache invalidation", "API gateway auth & rate limiting"]),
+                            _topic("Caching Strategies & Consistent Hashing", "Intermediate", 75, ["Back-of-the-Envelope Estimation & Bottlenecks"], ["Implement a consistent hashing ring with virtual nodes"], ["Cache-aside vs write-through", "Thundering herd & stampede protection", "Virtual nodes & rebalancing"]),
+                            _topic("Database Sharding, Replication & CAP/PACELC", "Advanced", 90, ["Caching Strategies & Consistent Hashing"], ["Compare leader-follower, multi-leader, and leaderless quorum DBs"], ["Horizontal shard keys & hotspots", "Read/write quorums (W+R>N)", "Eventual vs strong consistency"]),
+                            _topic("Message Queues, Pub/Sub & Backpressure", "Intermediate", 75, ["Back-of-the-Envelope Estimation & Bottlenecks"], ["Design an idempotent retry + dead-letter queue pipeline"], ["Kafka partitions & consumer groups", "At-least-once vs exactly-once", "Circuit breakers & load shedding"]),
                         ],
                     }
                 ],
             },
             {
                 "phase_number": 2,
-                "title": "Phase 2: HLD Case Studies & Low-Level Design (LLD)",
-                "description": "SOLID patterns, UML class design, and top 10 HLD + LLD interview problems.",
-                "project_assignment": "Implement 4 complete LLD machines (Parking Lot, Splitwise, Elevator, Rate Limiter) in Java/Python.",
+                "title": "Phase 2: Classic HLD Interview Case Studies",
+                "description": "End-to-end 45-minute architecture breakdowns for real-world high-scale distributed products.",
+                "project_assignment": "Author 5 structured HLD design docs covering APIs, schemas, scaling bottlenecks, and failure recovery.",
                 "resources": [
-                    ("Refactoring Guru — Design Patterns", "https://refactoring.guru/design-patterns", "Refactoring Guru", "Documentation", "Clear examples of creational, structural, and behavioral patterns."),
-                    ("Concept && Coding (Shrayansh) — Low Level Design Playlist", "https://www.youtube.com/playlist?list=PL6W8uoQQ2c61X_9e6Net0WdYZidm7zooW", "YouTube", "YouTube playlist", "Watch SOLID Principles (Ep 1), Strategy/Observer/Decorator/Factory Patterns (Ep 2–5), and 5 LLD Case Studies (Parking Lot, Elevator, Splitwise, BookMyShow)."),
+                    ("Hussein Nasser — Backend & Distributed Engineering Playlist", "https://www.youtube.com/playlist?list=PLQnljOFTspQUNnO4p00ua_C5mKTfldiYT", "YouTube", "YouTube playlist", "Deep dives on database internals, WebSockets, HTTP/2, and distributed transaction pitfalls."),
+                    ("Apache Kafka Architecture Documentation", "https://kafka.apache.org/documentation/", "Apache Kafka", "Documentation", "Study partitioning, replication ISR, log compaction, and stream processing."),
+                    ("Martin Fowler — Software Architecture Guide", "https://martinfowler.com/architecture/", "Martin Fowler", "Documentation", "Read foundational articles on microservices trade-offs, event-driven patterns, and CQRS."),
                 ],
                 "modules": [
                     {
-                        "title": "LLD Patterns & HLD Case Studies",
-                        "description": "End-to-end interview walkthroughs.",
+                        "title": "Production HLD Case Studies",
+                        "description": "Real-time messaging, feeds, rate limiting, and search/media systems.",
                         "topics": [
-                            _topic("SOLID Principles & Core Design Patterns", "Intermediate", 90, [], ["Refactor tightly coupled payment code using Strategy + Factory"], ["Single Responsibility & DIP", "Strategy, Observer, Decorator", "Singleton & Factory thread-safety"]),
-                            _topic("LLD Case Studies (Parking Lot, Elevator, Splitwise)", "Intermediate", 120, ["SOLID Principles & Core Design Patterns"], ["Code clean extensible Parking Lot & Splitwise in Java"], ["Class & interface modeling", "Concurrency handling", "Extensibility checks"]),
-                            _topic("HLD Case Studies (URL Shortener, Chat, Feed, Rate Limiter)", "Advanced", 120, ["Sharding, Replication & CAP/PACELC"], ["Present 45m mock HLD designs covering APIs, DB schema, and failure modes"], ["WebSocket chat architecture", "Fan-out on write vs read", "Distributed ID generation (Snowflake)"]),
+                            _topic("Design a Distributed Rate Limiter & API Gateway", "Intermediate", 75, ["Caching Strategies & Consistent Hashing"], ["Compare token bucket, sliding window log, and Redis Lua scripts"], ["Token bucket vs sliding window", "Distributed Redis counters", "Fail-open vs fail-closed rules"]),
+                            _topic("Design URL Shortener & Unique ID Generator (Snowflake)", "Beginner", 60, ["Database Sharding, Replication & CAP/PACELC"], ["Design collision-free base62 keys and 64-bit time-ordered IDs"], ["Base62 vs MD5 hashing", "Read-heavy caching tiers", "Clock skew handling in Snowflake"]),
+                            _topic("Design Real-Time Chat (WhatsApp / Slack)", "Advanced", 90, ["Message Queues, Pub/Sub & Backpressure"], ["Architect stateful WebSocket gateways, presence, and offline push delivery"], ["Connection gateway sharding", "1:1 vs group message fan-out", "Read receipts & media uploads"]),
+                            _topic("Design Social News Feed & Notification System", "Advanced", 90, ["Message Queues, Pub/Sub & Backpressure"], ["Design hybrid push/pull feed generation for celebrity hot-keys"], ["Fan-out on write vs read", "Multi-channel notification workers", "Priority queues & deduplication"]),
+                        ],
+                    }
+                ],
+            },
+            {
+                "phase_number": 3,
+                "title": "Phase 3: Low-Level Design (LLD) & Design Patterns",
+                "description": "SOLID principles, extensible OOP modeling, concurrency safety, and top LLD machine-coding interviews.",
+                "project_assignment": "Implement 4 modular LLD systems with clean interfaces, unit tests, and concurrency guards.",
+                "resources": [
+                    ("Refactoring Guru — Design Patterns", "https://refactoring.guru/design-patterns", "Refactoring Guru", "Documentation", "Clear examples of creational, structural, and behavioral patterns."),
+                    ("Concept && Coding (Shrayansh) — Low Level Design Playlist", "https://www.youtube.com/playlist?list=PL6W8uoQQ2c61X_9e6Net0WdYZidm7zooW", "YouTube", "YouTube playlist", "Watch SOLID Principles (Ep 1), Strategy/Observer/Decorator/Factory Patterns (Ep 2–5), and LLD Case Studies (Parking Lot, Elevator, Splitwise, BookMyShow)."),
+                ],
+                "modules": [
+                    {
+                        "title": "SOLID, Patterns & Machine Coding",
+                        "description": "Clean OOP extensibility, UML class diagrams, and concurrency.",
+                        "topics": [
+                            _topic("SOLID Principles & Core Design Patterns", "Intermediate", 90, [], ["Refactor tightly coupled payment logic using Strategy + Factory"], ["Single Responsibility & DIP", "Strategy, Observer, Decorator", "Factory, Builder & Singleton safety"]),
+                            _topic("LLD Case Studies: Parking Lot & Elevator System", "Intermediate", 120, ["SOLID Principles & Core Design Patterns"], ["Code clean extensible Parking Lot & multi-elevator scheduler"], ["Entity & interface modeling", "Spot allocation strategies", "Concurrent entry/exit locking"]),
+                            _topic("LLD Case Studies: Splitwise, BookMyShow & Chess", "Advanced", 120, ["LLD Case Studies: Parking Lot & Elevator System"], ["Design transactional seat-locking and minimal-cash-flow debt simplification"], ["Optimistic/pessimistic seat locks", "Balance sheet simplification", "State & Undo/Redo modeling"]),
                         ],
                     }
                 ],

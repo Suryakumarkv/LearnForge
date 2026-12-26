@@ -102,6 +102,11 @@ class AuthService:
             hashed_password=hash_password(uuid.uuid4().hex),
             onboarding_completed=True,
         )
+        if user.preferences is not None:
+            user.preferences.dsa_language = "Any"
+            user.preferences.primary_career_goal = "Software & AI Engineering"
+            user.preferences.secondary_career_goal = "System Design & Coding Interviews"
+            self.db.commit()
         seed_user_workspace(self.db, user.id)
         return self._issue_tokens(user)
 

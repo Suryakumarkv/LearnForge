@@ -53,9 +53,12 @@ export default function TodaysLearningPage() {
   const queryClient = useQueryClient();
   const user = useUIStore((s) => s.user);
   const activeDomainFromPrefs = user?.preferences?.active_domain_slug || "ai-engineering";
+  const activeLangFromPrefs = user?.preferences?.dsa_language || "Any";
 
   const [selectedDomain, setSelectedDomain] = useState<string>("");
+  const [selectedLang, setSelectedLang] = useState<string>("");
   const currentDomain = selectedDomain || activeDomainFromPrefs;
+  const currentLang = selectedLang || activeLangFromPrefs;
 
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskCat, setNewTaskCat] = useState("ai");
@@ -135,13 +138,16 @@ export default function TodaysLearningPage() {
   }, [activeRoadmap]);
 
   const switchDomainMutation = useMutation({
-    mutationFn: (domainSlug: string) =>
-      apiFetch<DailyPlan>(
-        `/api/daily-plans/switch-domain?domain=${encodeURIComponent(domainSlug)}`,
-        { method: "POST" }
-      ),
-    onSuccess: (_data, domainSlug) => {
-      setSelectedDomain(domainSlug);
+    mutationFn: ({ domainSlug, dsaLanguage }: { domainSlug: string; dsaLanguage?: string }) => {
+      const qs = new URLSearchParams({ domain: domainSlug });
+      if (dsaLanguage) qs.set("dsa_language", dsaLanguage);
+      return apiFetch<DailyPlan>(`/api/daily-plans/switch-domain?${qs.toString()}`, {
+        method: "POST",
+      });
+    },
+    onSuccess: (_data, vars) => {
+      setSelectedDomain(vars.domainSlug);
+      if (vars.dsaLanguage) setSelectedLang(vars.dsaLanguage);
       setSelectedTopicId("");
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
       queryClient.invalidateQueries({ queryKey: ["daily-plan"] });
@@ -196,11 +202,14 @@ export default function TodaysLearningPage() {
   });
 
   const solveDsaMutation = useMutation({
-    mutationFn: (problemId: string) =>
-      apiFetch(`/api/dsa/problems/${problemId}/solve`, {
+    mutationFn: (problemId: string) => {
+      const lang =
+        currentLang && !["Any", "Auto", "Off"].includes(currentLang) ? currentLang : "Python";
+      return apiFetch(`/api/dsa/problems/${problemId}/solve`, {
         method: "POST",
-        body: JSON.stringify({ language: "Java", outcome: "Solved" }),
-      }),
+        body: JSON.stringify({ language: lang, outcome: "Solved" }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["daily-plan"] });
       queryClient.invalidateQueries({ queryKey: ["dsa"] });
@@ -312,23 +321,56 @@ export default function TodaysLearningPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-medium text-[var(--text-secondary)]">
-                    Active Roadmap Domain
-                  </label>
-                  <select
-                    aria-label="Choose active roadmap track"
-                    value={currentDomain}
-                    onChange={(e) => switchDomainMutation.mutate(e.target.value)}
-                    disabled={switchDomainMutation.isPending}
-                    className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-primary)]"
-                  >
-                    {domains.map((d) => (
-                      <option key={d.id} value={d.domain_slug}>
-                        {d.title.replace(" Roadmap", "")} ({d.completed_topics}/{d.total_topics} topics)
-                      </option>
-                    ))}
-                  </select>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-medium text-[var(--text-secondary)]">
+                      Active Roadmap Domain
+                    </label>
+                    <select
+                      aria-label="Choose active roadmap track"
+                      value={currentDomain}
+                      onChange={(e) =>
+                        switchDomainMutation.mutate({
+                          domainSlug: e.target.value,
+                          dsaLanguage: currentLang,
+                        })
+                      }
+                      disabled={switchDomainMutation.isPending}
+                      className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-primary)]"
+                    >
+                      {domains.map((d) => (
+                        <option key={d.id} value={d.domain_slug}>
+                          {d.title.replace(" Roadmap", "")} ({d.completed_topics}/{d.total_topics})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-medium text-[var(--text-secondary)]">
+                      Coding Practice Language
+                    </label>
+                    <select
+                      aria-label="Choose coding language for daily tasks"
+                      value={currentLang}
+                      onChange={(e) =>
+                        switchDomainMutation.mutate({
+                          domainSlug: currentDomain,
+                          dsaLanguage: e.target.value,
+                        })
+                      }
+                      disabled={switchDomainMutation.isPending}
+                      className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-primary)]"
+                    >
+                      <option value="Any">Any / Flexible Language</option>
+                      <option value="Python">Python</option>
+                      <option value="Java">Java</option>
+                      <option value="C++">C++</option>
+                      <option value="TypeScript">TypeScript / JS</option>
+                      <option value="Go">Go</option>
+                      <option value="Off">Roadmap Only (No DSA Task)</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 p-3.5 space-y-2">

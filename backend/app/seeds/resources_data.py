@@ -50,6 +50,8 @@ KNOWN_VALID_HOSTS = {
     "redis.io",
     "docs.celeryq.dev",
     "kafka.apache.org",
+    "martinfowler.com",
+    "opentelemetry.io",
 }
 
 
@@ -287,6 +289,39 @@ SEED_RESOURCES: List[Dict[str, Any]] = [
         "platform": "YouTube",
         "resource_type": "YouTube playlist",
         "notes": "Watch Videos 1–12 covering StateGraph, Memory/Persistence, Tool Nodes, Streaming, Human-in-the-Loop, and Research Agent design.",
+    },
+    # Phase 7: Production AI Engineering
+    {
+        "phase_number": 7,
+        "title": "Docker Official Getting Started Guide",
+        "url": "https://docs.docker.com/get-started/",
+        "platform": "Docker",
+        "resource_type": "Documentation",
+        "notes": "Complete Containerize an App, Compose multi-container stacks, and multi-stage image optimization.",
+    },
+    {
+        "phase_number": 7,
+        "title": "Redis Caching & Rate Limiting Docs",
+        "url": "https://redis.io/docs/latest/",
+        "platform": "Redis",
+        "resource_type": "Documentation",
+        "notes": "Study String/Hash/Sorted Set structures, TTL eviction policies, cache-aside pattern, and rate limiting.",
+    },
+    {
+        "phase_number": 7,
+        "title": "Celery Distributed Task Queue Docs",
+        "url": "https://docs.celeryq.dev/en/stable/",
+        "platform": "Celery",
+        "resource_type": "Documentation",
+        "notes": "Learn async worker configuration, retry/backoff policies, idempotency, and beat scheduled tasks.",
+    },
+    {
+        "phase_number": 7,
+        "title": "OpenTelemetry Python Observability Docs",
+        "url": "https://opentelemetry.io/docs/languages/python/",
+        "platform": "OpenTelemetry",
+        "resource_type": "Documentation",
+        "notes": "Instrument FastAPI + LLM spans, latency traces, token/cost attributes, and metrics exports.",
     },
     # DSA Resources (phase_number None -> cross-cutting DSA)
     {
